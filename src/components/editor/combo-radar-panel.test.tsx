@@ -752,6 +752,12 @@ describe("ComboRadarPanel — Maybe on With your commander (MAYBE-LIST, LATER 55
       screen.getByRole("button", {
         name: `Add ${n} combo piece${n === 1 ? "" : "s"} to Maybe`,
       }) as HTMLButtonElement;
+    /**
+     * Waiting: marked disabled, so a press does nothing and assistive tech says
+     * so, yet never natively disabled, so it can hold focus (the focus rule).
+     */
+    const waits = (el: HTMLElement) =>
+      el.getAttribute("aria-disabled") === "true" && !(el as HTMLButtonElement).disabled;
 
     it("while a row's pieces resolve for Maybe, that row's Maybe reads Adding…, the other row's keeps its word, and every add and Maybe waits", async () => {
       const onMaybePieces = vi.fn<Park>(() => undefined);
@@ -761,13 +767,14 @@ describe("ComboRadarPanel — Maybe on With your commander (MAYBE-LIST, LATER 55
       expect(maybeOf(2).textContent).toBe("Adding…");
       // The other row is not the one parking: its word stays, and it waits.
       expect(maybeOf(1).textContent).toBe("Maybe");
-      expect(maybeOf(1).disabled).toBe(true);
+      expect(waits(maybeOf(1))).toBe(true);
       for (const add of screen.getAllByRole("button", { name: /^Add \d pieces?$/ })) {
-        expect((add as HTMLButtonElement).disabled).toBe(true);
+        expect(waits(add)).toBe(true);
       }
       await act(async () => release());
       expect(onMaybePieces).toHaveBeenCalledTimes(1);
       expect(maybeOf(2).textContent).toBe("Maybe");
+      expect(waits(maybeOf(2))).toBe(false);
       expect(maybeOf(2).disabled).toBe(false);
     });
 
@@ -776,12 +783,47 @@ describe("ComboRadarPanel — Maybe on With your commander (MAYBE-LIST, LATER 55
       const { onAddPieces } = renderPanel({ onMaybePieces });
       fireEvent.click(await screen.findByRole("button", { name: "Add 2 pieces" }));
       await act(async () => {});
-      expect(maybeOf(2).disabled).toBe(true);
-      expect(maybeOf(1).disabled).toBe(true);
+      expect(waits(maybeOf(2))).toBe(true);
+      expect(waits(maybeOf(1))).toBe(true);
       fireEvent.click(maybeOf(2));
       await act(async () => release());
       expect(onAddPieces).toHaveBeenCalledTimes(1);
       expect(onMaybePieces).not.toHaveBeenCalled();
+    });
+
+    it("the pressed Add N pieces holds focus while its pieces resolve, and a second press adds nothing", async () => {
+      const { onAddPieces } = renderPanel();
+      const add = await screen.findByRole("button", { name: "Add 2 pieces" });
+      add.focus();
+      fireEvent.click(add);
+      await act(async () => {});
+      expect(add.textContent).toBe("Adding…");
+      expect(waits(add)).toBe(true);
+      expect(document.activeElement).toBe(add);
+      fireEvent.click(add);
+      await act(async () => release());
+      expect(resolvePosts()).toHaveLength(1);
+      expect(onAddPieces).toHaveBeenCalledTimes(1);
+      expect(waits(add)).toBe(false);
+      expect(document.activeElement).toBe(add);
+    });
+
+    it("the pressed Maybe holds focus while its pieces resolve, too", async () => {
+      const onMaybePieces = vi.fn<Park>(() => undefined);
+      renderPanel({ onMaybePieces });
+      await screen.findByRole("button", { name: "Add 2 combo pieces to Maybe" });
+      const maybe = maybeOf(2);
+      maybe.focus();
+      fireEvent.click(maybe);
+      await act(async () => {});
+      expect(maybe.textContent).toBe("Adding…");
+      expect(waits(maybe)).toBe(true);
+      expect(document.activeElement).toBe(maybe);
+      fireEvent.click(maybe);
+      await act(async () => release());
+      expect(resolvePosts()).toHaveLength(1);
+      expect(onMaybePieces).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(maybe);
     });
   });
 });

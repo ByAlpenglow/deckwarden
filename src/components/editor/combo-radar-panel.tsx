@@ -738,11 +738,15 @@ function LeaderComboRow({
       {/* flex-wrap: measured to fit one line at 1280 and 375 px (LATER 559); a
           narrower pane wraps "Suggest full list" instead of overflowing. */}
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        {/* The add and Maybe stay focusable while a resolve runs, as the One card
+            away row's do: a pressed button keeps focus until its mark takes its
+            place, and the row's tab order does not change under the person. */}
         {missing > 0 ? (
           <Button
             size="xs"
             variant="secondary"
             data-focus-slot="add"
+            focusableWhenDisabled
             disabled={busy}
             onClick={onAddPieces}
           >
@@ -766,6 +770,7 @@ function LeaderComboRow({
               size="xs"
               variant="secondary"
               data-focus-slot="maybe"
+              focusableWhenDisabled
               disabled={busy}
               aria-label={MAYBE_COPY.piecesLabel(unparked)}
               onClick={onMaybe}
