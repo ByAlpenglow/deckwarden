@@ -451,12 +451,13 @@ describe("BRACKET_COPY — D5's own lines and the sheet's words", () => {
     expect(BRACKET_COPY.exceptions).toBe("Table exceptions");
     expect(mtg.exceptionsHint).toBe("e.g. one thematic Game Changer, ask me");
     expect(BRACKET_COPY.aboveTargetLead(levelLabel(mtg, 2))).toBe(
-      "Your target is Bracket 2 (Core). These put the deck above it:",
+      "Your target is Bracket 2 (Battlecruiser). These put the deck above it:",
     );
     expect(mtg.questions.map((q) => q.question)).toEqual([
       "Theme first, over power?",
       "Staples and high card quality?",
-      "Can it usually win or lock the table before turn 6?",
+      "Can it usually win or lock the table before turn 7?",
+      "Built to win as quickly as possible, even outside cEDH?",
       "Tuned for the cEDH metagame?",
     ]);
   });
@@ -474,18 +475,18 @@ describe("BRACKET_COPY — D5's own lines and the sheet's words", () => {
 
   it("levels in plain words, dates pinned to UTC", () => {
     const mtg = getAdapter("mtg").brackets!;
-    expect(levelLabel(mtg, 4)).toBe("Bracket 4 (Optimized)");
+    expect(levelLabel(mtg, 4)).toBe("Bracket 4 (High-Power)");
     expect(BRACKET_COPY.ifYes(levelLabel(mtg, 4))).toBe(
-      "If yes, it's at least Bracket 4 (Optimized).",
+      "If yes, it's at least Bracket 4 (High-Power).",
     );
     expect(levelLabel(mtg, 9)).toBe("Bracket 9");
-    expect(dateLabel("2026-02-09")).toBe("Feb 9, 2026");
+    expect(dateLabel("2026-12-14")).toBe("Dec 14, 2026");
     expect(dateLabel("2026-10-04T23:59:59.000Z")).toBe("Oct 4, 2026");
     expect(dateLabel("not a date")).toBe("not a date");
     // Y5: text built in the browser may say the viewer's own date.
     expect(dateLabel("2026-10-10T02:12:00.000Z", "America/Chicago")).toBe("Oct 9, 2026");
-    expect(BRACKET_COPY.rules("Wizards' Commander Brackets", "Feb 9, 2026")).toBe(
-      "Wizards' Commander Brackets, as of Feb 9, 2026",
+    expect(BRACKET_COPY.rules("Wizards' Commander Brackets", "Dec 14, 2026")).toBe(
+      "Wizards' Commander Brackets, as of Dec 14, 2026",
     );
   });
 });
@@ -495,7 +496,7 @@ describe("Y6a's words — the goals line and the hidden count", () => {
 
   it("the goals line's parts: the target in the level's own words, then the budget's label; none when neither is set", () => {
     expect(goalsParts(mtg, { targetLevel: 2, budget: { perCardUsd: 5 } }, budgetLabel)).toEqual([
-      "Bracket 2 (Core)",
+      "Bracket 2 (Battlecruiser)",
       "≤ $5 a card",
     ]);
     expect(goalsParts(mtg, { budget: { perCardUsd: 1 } }, budgetLabel)).toEqual(["≤ $1 a card"]);
@@ -510,12 +511,12 @@ describe("Y6a's words — the goals line and the hidden count", () => {
   it("Y8: the total's phrase comes last, built by the caller — never without its builder", () => {
     const goals = { targetLevel: 3, budget: { perCardUsd: 5, totalUsd: 150 } };
     expect(goalsParts(mtg, goals, budgetLabel, (t) => `est. $212 of your $${t}`)).toEqual([
-      "Bracket 3 (Upgraded)",
+      "Bracket 3 (Clash)",
       "≤ $5 a card",
       "est. $212 of your $150",
     ]);
     // The bracket table's guard never sees a price: without the builder, no total.
-    expect(goalsParts(mtg, goals, budgetLabel)).toEqual(["Bracket 3 (Upgraded)", "≤ $5 a card"]);
+    expect(goalsParts(mtg, goals, budgetLabel)).toEqual(["Bracket 3 (Clash)", "≤ $5 a card"]);
     expect(
       goalsParts(undefined, { budget: { totalUsd: 90 } }, budgetLabel, (t) => `$${t} total`),
     ).toEqual(["$90 total"]);
@@ -606,7 +607,7 @@ describe("TARGET-CHANGES' words — what a pick of Your target did", () => {
   const C = BRACKET_COPY;
 
   it("the titles: set in the level's own words, changed with 'to' between, cleared", () => {
-    expect(C.targetSet(levelLabel(mtg, 3))).toBe("Target set: Bracket 3 (Upgraded)");
+    expect(C.targetSet(levelLabel(mtg, 3))).toBe("Target set: Bracket 3 (Clash)");
     expect(C.targetChanged(levelNumberLabel(mtg, 2), levelNumberLabel(mtg, 3))).toBe(
       "Target changed from Bracket 2 to Bracket 3",
     );
@@ -776,10 +777,10 @@ describe("BRACKET-UP's words — the box, the door, the sheet, the after-line", 
   it("the box in the level's own words, the door and the title in its short form", () => {
     expect(C.belowTarget).toBe("Below your target");
     expect(`${C.belowTargetLead(levelLabel(mtg, 4))} ${C.upCardsShow(levelLabel(mtg, 2))}`).toBe(
-      "Your target is Bracket 4 (Optimized). The cards show at least Bracket 2 (Core).",
+      "Your target is Bracket 4 (High-Power). The cards show at least Bracket 2 (Battlecruiser).",
     );
     expect(C.upAnswersSay(levelLabel(mtg, 3))).toBe(
-      "The cards and your answers say Bracket 3 (Upgraded).",
+      "The cards and your answers say Bracket 3 (Clash).",
     );
     expect(C.upDoor(four)).toBe("Upgrade toward Bracket 4…");
     expect(C.upTitle(four)).toBe("Upgrade toward Bracket 4");
@@ -816,16 +817,16 @@ describe("BRACKET-UP's words — the box, the door, the sheet, the after-line", 
 
   it("the after-line: what the cards show, the target named only when reached, the floor's limit", () => {
     expect(`${C.upAfter(levelLabel(mtg, 4))} ${C.upReached}`).toBe(
-      "After these swaps, the cards show at least Bracket 4 (Optimized). That's your target.",
+      "After these swaps, the cards show at least Bracket 4 (High-Power). That's your target.",
     );
     expect(C.upAfterAnswers(levelLabel(mtg, 4))).toBe(
-      "After these swaps, the cards and your answers say Bracket 4 (Optimized).",
+      "After these swaps, the cards and your answers say Bracket 4 (High-Power).",
     );
     expect(C.upAfterNothing(mtg.noun)).toBe(
       "After these swaps, nothing in the list raises the bracket.",
     );
     expect(C.upFloor(levelLabel(mtg, 5))).toBe(
-      "Cards can only show a floor. If the deck plays at Bracket 5 (cEDH), say so under How it plays.",
+      "Cards can only show a floor. If the deck plays at Bracket 5 (Unlimited), say so under How it plays.",
     );
     expect(C.upAfterAbove(levelNumberLabel(mtg, 3))).toBe(
       "After these swaps, these put the deck above Bracket 3:",
@@ -868,7 +869,7 @@ describe("AUTOFILL-TARGET's words — the choice, its note, the after-line", () 
 
   it("the note: what Add will do to the deck's target, and where a target shows by targetShown's rule", () => {
     expect(C.autofillSets(levelLabel(mtg, 2))).toBe(
-      "Adding these cards sets this deck's target to Bracket 2 (Core).",
+      "Adding these cards sets this deck's target to Bracket 2 (Battlecruiser).",
     );
     expect(C.autofillChanges(levelNumberLabel(mtg, 2), levelNumberLabel(mtg, 3))).toBe(
       "Adding these cards changes this deck's target from Bracket 2 to Bracket 3.",
@@ -884,16 +885,16 @@ describe("AUTOFILL-TARGET's words — the choice, its note, the after-line", () 
 
   it("the after-line: what the cards show, the target named only when reached, the other cases in their own words", () => {
     expect(`${C.autofillAfter(levelLabel(mtg, 3))} ${C.upReached}`).toBe(
-      "With these added, the cards show at least Bracket 3 (Upgraded). That's your target.",
+      "With these added, the cards show at least Bracket 3 (Clash). That's your target.",
     );
     expect(C.autofillAfterAnswers(levelLabel(mtg, 4))).toBe(
-      "With these added, the cards and your answers say Bracket 4 (Optimized).",
+      "With these added, the cards and your answers say Bracket 4 (High-Power).",
     );
     expect(C.autofillAfterNothing(mtg.noun)).toBe(
       "With these added, nothing in the list raises the bracket.",
     );
     expect(C.autofillAfterWithin(levelLabel(mtg, 2))).toBe(
-      "With these added, nothing in the list goes past Bracket 2 (Core).",
+      "With these added, nothing in the list goes past Bracket 2 (Battlecruiser).",
     );
     expect(C.autofillAfterAbove(levelNumberLabel(mtg, 2))).toBe(
       "With these added, these put the deck above Bracket 2:",
@@ -921,7 +922,7 @@ describe("AUTOFILL-TARGET's words — the choice, its note, the after-line", () 
       "Once these are in, Why? offers Upgrade toward Bracket 4.",
     );
     expect(C.autofillBelowFloor(levelLabel(mtg, 5))).toBe(
-      "Cards can only show a floor. Once these are in, Why? has How it plays, where you can say the deck plays at Bracket 5 (cEDH).",
+      "Cards can only show a floor. Once these are in, Why? has How it plays, where you can say the deck plays at Bracket 5 (Unlimited).",
     );
     // The doors are pointed at by their own names.
     expect(C.autofillBelowUpgrade("x")).toContain(C.why);

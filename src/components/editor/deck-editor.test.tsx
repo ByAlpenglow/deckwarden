@@ -1583,7 +1583,7 @@ describe("DeckEditor — Build around this combo (X3)", () => {
       );
       expect(
         within(sheet).getByText(
-          "Two-card combo with your commander: Kiki-Jiki, Mirror Breaker + Zealous Conscripts. Brackets 1 and 2 expect none.",
+          "Kiki-Jiki, Mirror Breaker + Zealous Conscripts can work together. Planned two-card combos start at Bracket 4, even late in the game.",
         ),
       ).toBeTruthy();
       expect(
@@ -1799,7 +1799,7 @@ describe("DeckEditor — Autofill review sheet + doors (W9b/W9c)", () => {
       '[data-slot="toast"]',
     ) as HTMLElement;
     expect(toastEl.querySelector("[data-slot=toast-description]")?.textContent).toBe(
-      "Target set: Bracket 3 (Upgraded). Undo takes the cards back, not the target.",
+      "Target set: Bracket 3 (Clash). Undo takes the cards back, not the target.",
     );
     await settle(1500);
     await act(async () => {});
@@ -1837,7 +1837,7 @@ describe("DeckEditor — Autofill review sheet + doors (W9b/W9c)", () => {
     await openDraftSheet();
     await pickTarget("2", 2);
     expect(document.querySelector("[data-slot=autofill-target-note]")?.textContent).toBe(
-      "Adding these cards sets this deck's target to Bracket 2 (Core). A target shows on your share page, in link previews and where the deck is listed.",
+      "Adding these cards sets this deck's target to Bracket 2 (Battlecruiser). A target shows on your share page, in link previews and where the deck is listed.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Reroll" }));
     await pollFor(() =>
@@ -1977,7 +1977,7 @@ describe("DeckEditor — Autofill review sheet + doors (W9b/W9c)", () => {
       '[data-slot="toast"]',
     ) as HTMLElement;
     expect(toastEl.querySelector("[data-slot=toast-description]")?.textContent).toBe(
-      "Target set: Bracket 3 (Upgraded). Deck total set: $150. Undo takes the cards back, not the target or the total.",
+      "Target set: Bracket 3 (Clash). Deck total set: $150. Undo takes the cards back, not the target or the total.",
     );
     await settle(1500);
     await act(async () => {});
@@ -3499,7 +3499,7 @@ describe("DeckEditor — the bracket line and its Why sheet (Y4a)", () => {
     return route(input, init);
   }
   const line = () => document.querySelector<HTMLElement>("[data-slot=bracket-line]");
-  const NOTHING = "Bracket 1 to 2 · nothing here goes past Core Why?";
+  const NOTHING = "Bracket 1 to 2 · nothing here goes past Battlecruiser Why?";
 
   beforeEach(() => {
     fetchMock.mockImplementation(y4aRoute);
@@ -3551,7 +3551,9 @@ describe("DeckEditor — the bracket line and its Why sheet (Y4a)", () => {
     expect(document.activeElement).toBe(why);
     fireEvent.click(why); // Enter or Space on a native button
     const sheet = await pollFor(() => screen.queryByRole("dialog", { name: "Why this bracket?" }));
-    expect(within(sheet).getByText("Bracket 1 to 2 · nothing here goes past Core")).toBeTruthy();
+    expect(
+      within(sheet).getByText("Bracket 1 to 2 · nothing here goes past Battlecruiser"),
+    ).toBeTruthy();
     expect(within(sheet).getByRole("region", { name: "What the cards show" })).toBeTruthy();
     expect(within(sheet).getByRole("region", { name: "What this read assumes" })).toBeTruthy();
     // "/" focuses the search box only while no dialog is open.
@@ -3762,12 +3764,12 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
   it("a saved deck: a target is ONE PATCH {goals} after the debounce — no PUT, no meta PATCH, no second facts GET; the line and the callout follow at once", async () => {
     stubViewport(1440);
     render(<DeckEditor deckId="deck-1" />);
-    await lineIs("Bracket 3 or 4 · one card is your call Why?");
+    await lineIs("Bracket 3 or 5 · one card is your call Why?");
     const dialog = await openSheet();
     fireEvent.click(targetButton(dialog, "2"));
 
     expect(line()!.textContent).toBe(
-      "Your target: Bracket 2 · the cards say 3 or 4, one card is your call Why?",
+      "Your target: Bracket 2 · the cards say 3 or 5, one card is your call Why?",
     );
     const callout = dialog.querySelector<HTMLElement>("[data-slot=bracket-conflicts]")!;
     expect(
@@ -3790,11 +3792,11 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       v: 1,
       targetLevel: 2,
       exceptions: "One thematic Game Changer — ask me",
-      answers: { rulesetVersion: 1, play: { quality: "yes" }, calls: { [EDGE_CALL]: "yes" } },
+      answers: { rulesetVersion: 2, play: { quality: "yes" }, calls: { [EDGE_CALL]: "yes" } },
     };
     stubViewport(1440);
     render(<DeckEditor deckId="deck-1" />);
-    await lineIs("Your target: Bracket 2 · the cards and your answers say 4 Why?");
+    await lineIs("Your target: Bracket 2 · the cards and your answers say 5 Why?");
     const dialog = await openSheet();
     const pressed = (group: HTMLElement) =>
       within(group)
@@ -3821,35 +3823,35 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     stubViewport(1440);
     render(<DeckEditor deckId="deck-1" />);
     await lineIs(
-      "Bracket 4 (Optimized) · from the cards and your answers. Rules changed since you answered Why?",
+      "Bracket 5 (Unlimited) · from the cards and your answers. Rules changed since you answered Why?",
     );
     const dialog = await openSheet();
     const notice = dialog.querySelector<HTMLElement>("[data-slot=bracket-stale]")!;
     expect(within(notice).getByText("Rules changed since you answered")).toBeTruthy();
     fireEvent.click(within(notice).getByRole("button", { name: "Keep my answers" }));
     expect(line()!.textContent).toBe(
-      "Bracket 4 (Optimized) · from the cards and your answers Why?",
+      "Bracket 5 (Unlimited) · from the cards and your answers Why?",
     );
     await settle(1500);
     await act(async () => {});
     expect(patchBodies()).toEqual([
-      { goals: { v: 1, answers: { rulesetVersion: 1, calls: { [EDGE_CALL]: "yes" } } } },
+      { goals: { v: 1, answers: { rulesetVersion: 2, calls: { [EDGE_CALL]: "yes" } } } },
     ]);
   });
 
   it("answering a call is a goals PATCH too — and a burst of answers is one PATCH", async () => {
     stubViewport(1440);
     render(<DeckEditor deckId="deck-1" />);
-    await lineIs("Bracket 3 or 4 · one card is your call Why?");
+    await lineIs("Bracket 3 or 5 · one card is your call Why?");
     const dialog = await openSheet();
     const call = dialog.querySelector<HTMLElement>(`[data-question='${EDGE_CALL}']`)!;
     fireEvent.click(within(call).getByRole("button", { name: "Yes" }));
     fireEvent.click(within(call).getByRole("button", { name: "No" }));
-    expect(line()!.textContent).toBe("Bracket 3 (Upgraded) · from the cards and your answers Why?");
+    expect(line()!.textContent).toBe("Bracket 3 (Clash) · from the cards and your answers Why?");
     await settle(1500);
     await act(async () => {});
     expect(patchBodies()).toEqual([
-      { goals: { v: 1, answers: { rulesetVersion: 1, calls: { [EDGE_CALL]: "no" } } } },
+      { goals: { v: 1, answers: { rulesetVersion: 2, calls: { [EDGE_CALL]: "no" } } } },
     ]);
     expect(factsGets()).toHaveLength(1);
   });
@@ -3857,7 +3859,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
   it("closing the tab inside the debounce sends the goals as ONE keepalive PATCH", async () => {
     stubViewport(1440);
     render(<DeckEditor deckId="deck-1" />);
-    await lineIs("Bracket 3 or 4 · one card is your call Why?");
+    await lineIs("Bracket 3 or 5 · one card is your call Why?");
     const dialog = await openSheet();
     fireEvent.click(targetButton(dialog, "4"));
     window.dispatchEvent(new Event("pagehide"));
@@ -3889,7 +3891,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
 
     it("a target set in a precon draft creates exactly ONE deck with the goals in its create · one POST + one PUT, no PATCH", async () => {
       renderDraft();
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await settle(1500);
       expect(posts()).toBe(0);
       expect(slot().hasAttribute("data-draft")).toBe(true);
@@ -3915,7 +3917,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
 
     it("an answer is something to say too: one create carrying it", async () => {
       renderDraft();
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       const dialog = await openSheet();
       fireEvent.click(within(dialog).getByRole("button", { name: "How it plays" }));
       fireEvent.click(
@@ -3929,7 +3931,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       expect(posts()).toBe(1);
       expect(createBody().goals).toEqual({
         v: 1,
-        answers: { rulesetVersion: 1, play: { theme: "no" } },
+        answers: { rulesetVersion: 2, play: { theme: "no" } },
       });
       expect(puts()).toBe(1);
       expect(patchBodies()).toEqual([]);
@@ -4015,7 +4017,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("an add from Suggestions toasts Added X · Undo; Undo is a real edit — the card leaves and the deck saves again", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       // Below the maximum an add is an add (at 100 it's "Swap in…", Y7b): one Wastes out first.
       fireEvent.click(screen.getByRole("button", { name: "One fewer Wastes" }));
       await settle(1500);
@@ -4044,7 +4046,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("Y7b: at 100 / 100 the Suggestions Add reads Swap in… — the card comes in, a card of its mana value goes out, the tab stays put", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await suggestions();
       const button = screen.getByRole("button", { name: "Swap in Sol Ring…" });
       expect(button.textContent).toBe("Swap in…");
@@ -4080,12 +4082,12 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       deckGoals = { v: 1, targetLevel: 3 };
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 3 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 3 · the cards say 3 or 5, one card is your call Why?");
       await suggestions();
-      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 3 (Upgraded) Change");
+      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 3 (Clash) Change");
       fireEvent.click(screen.getByRole("button", { name: "≤ $5 a card" }));
       fireEvent.click(screen.getByRole("button", { name: "Save as this deck's budget" }));
-      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 3 (Upgraded), ≤ $5 a card Change");
+      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 3 (Clash), ≤ $5 a card Change");
       await settle(1500);
       await act(async () => {});
       expect(patchBodies()).toEqual([
@@ -4114,7 +4116,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
           draftFromSlug="kozilek_c99"
         />,
       );
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await suggestions();
       expect(posts()).toBe(0);
       fireEvent.click(screen.getByRole("button", { name: "≤ $1 a card" }));
@@ -4136,7 +4138,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("the goals line's “Set one” opens the Why sheet with focus on Your target — before the list has found anything (LATER row 175)", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await suggestions();
       expect(goalsLine()!.textContent).toBe("No bracket target yet Set one");
       fireEvent.click(screen.getByRole("button", { name: "Set one" }));
@@ -4146,11 +4148,11 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       );
       fireEvent.click(targetButton(dialog, "2"));
       expect(line()!.textContent).toBe(
-        "Your target: Bracket 2 · the cards say 3 or 4, one card is your call Why?",
+        "Your target: Bracket 2 · the cards say 3 or 5, one card is your call Why?",
       );
       // Atop the sheet, the owner's goals line now reads the target too.
       expect(
-        within(dialog).getByText("Your goals: Bracket 2 (Core)", { exact: false }),
+        within(dialog).getByText("Your goals: Bracket 2 (Battlecruiser)", { exact: false }),
       ).toBeTruthy();
     });
 
@@ -4174,14 +4176,14 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       await act(async () => {});
       expect(posts()).toBe(1);
       expect(createBody().goals).toEqual({ v: 1, targetLevel: 2 });
-      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 2 (Core) Change");
+      expect(goalsLine()!.textContent).toBe("Your goals: Bracket 2 (Battlecruiser) Change");
     });
 
     it("on a phone the same door opens the Drawer with focus on Your target; the sheet's own Change brings it back", async () => {
       deckGoals = { v: 1, targetLevel: 3, budget: { perCardUsd: 5 } };
       stubViewport(375);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 3 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 3 · the cards say 3 or 5, one card is your call Why?");
       fireEvent.click(screen.getByRole("tab", { name: "Tools" }));
       await suggestions();
       fireEvent.click(screen.getByRole("button", { name: "Change" }));
@@ -4189,7 +4191,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       expect(dialog.getAttribute("data-slot")).toBe("drawer-popup");
       await pollFor(() => (document.activeElement === targetButton(dialog, "3") ? true : null));
       const sheetLine = dialog.querySelector<HTMLElement>("[data-slot=goals-line]")!;
-      expect(sheetLine.textContent).toBe("Your goals: Bracket 3 (Upgraded), ≤ $5 a card Change");
+      expect(sheetLine.textContent).toBe("Your goals: Bracket 3 (Clash), ≤ $5 a card Change");
       within(dialog).getByRole("button", { name: "Close" }).focus();
       fireEvent.click(within(sheetLine).getByRole("button", { name: "Change" }));
       expect(document.activeElement).toBe(targetButton(dialog, "3"));
@@ -4271,7 +4273,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("LATER row 179: a Radar add toasts Added X · Undo — the live line stays quiet — and Undo is a real edit", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       // Below the maximum an add is an add (at 100 it's "Swap in…", Y7b): one Wastes out first.
       fireEvent.click(screen.getByRole("button", { name: "One fewer Wastes" }));
       await settle(1500);
@@ -4296,7 +4298,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("Y7b: at 100 / 100 the Radar's one-card Add reads Swap in… and opens the sheet; a combo's pieces keep their add", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await combosTab();
       expect(screen.getByRole("button", { name: "Add 2 pieces" })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Swap in Sol Ring…" }));
@@ -4308,7 +4310,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("LATER row 179: a combo's pieces toast ONCE — Added 2 combo pieces — and ONE Undo takes both back", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await combosTab();
       fireEvent.click(await pollFor(() => screen.queryByRole("button", { name: "Add 2 pieces" })));
       const toastEl = await toastOf("Added 2 combo pieces");
@@ -4346,7 +4348,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       });
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       await combosTab();
       fireEvent.click(await pollFor(() => screen.queryByRole("button", { name: "Add 2 pieces" })));
       const toastEl = await toastOf("Added 2 combo pieces");
@@ -4371,13 +4373,13 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       deckGoals = { v: 1, targetLevel: 2 };
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 2 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 2 · the cards say 3 or 5, one card is your call Why?");
       await combosTab();
       const badge = await pollFor(() =>
         document.querySelector<HTMLElement>("[data-slot=combo-badge]"),
       );
       expect(badge.textContent).toBe(
-        "A two-card combo alone makes a deck at least Bracket 4 (Commander Spellbook) · above your target",
+        "A two-card combo could make a deck Bracket 4, your call (Commander Spellbook) · above your target",
       );
     });
 
@@ -4385,7 +4387,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       deckGoals = { v: 1, targetLevel: 2, budget: { perCardUsd: 5 }, exceptions: "ask me" };
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 2 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 2 · the cards say 3 or 5, one card is your call Why?");
       const trigger = screen.getByRole("button", { name: "More" });
       fireEvent.pointerDown(trigger, { pointerType: "mouse", button: 0 });
       fireEvent.mouseDown(trigger, { button: 0 });
@@ -4492,9 +4494,9 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Add 1 card" }));
       const toastEl = await toastOf("Added 1 card");
       expect(toastEl.querySelector("[data-slot=toast-description]")?.textContent).toBe(
-        "Target set: Bracket 4 (Optimized). Undo takes the cards back, not the target.",
+        "Target set: Bracket 4 (High-Power). Undo takes the cards back, not the target.",
       );
-      await lineIs("Your target: Bracket 4 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 4 · the cards say 3 or 5, one card is your call Why?");
       await settle(1500);
       await act(async () => {});
       expect(puts()).toBe(1);
@@ -4525,7 +4527,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       expect(puts()).toBe(2);
       expect(lastPutEntries().some((e) => e.cardId === sol.id)).toBe(false);
       expect(patchBodies()).toEqual([{ goals: { v: 1, targetLevel: 4 } }, firstFull]);
-      await lineIs("Your target: Bracket 4 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 4 · the cards say 3 or 5, one card is your call Why?");
     });
 
     it("AUTOFILL-TARGET on a saved deck: a pick that is the deck's own target sends no goals PATCH, and the toast keeps one line", async () => {
@@ -4703,7 +4705,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
     it("wide: Declare a bracket swaps the Share dialog for the sheet, focus on Your target; the sheet's close brings it back saying what previews now show, focus on Change; ONE goals PATCH; Escape hands focus to the header's Share", async () => {
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       const share = await openShare();
       expect(previewLine()!.textContent).toBe("Link previews show no bracket. Declare a bracket");
 
@@ -4722,7 +4724,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       const change = within(back).getByRole("button", { name: "Change" });
       await pollFor(() => (document.activeElement === change ? true : null));
       expect(line()!.textContent).toBe(
-        "Your target: Bracket 3 · the cards say 3 or 4, one card is your call Why?",
+        "Your target: Bracket 3 · the cards say 3 or 5, one card is your call Why?",
       );
 
       await settle(1500);
@@ -4740,7 +4742,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       deckGoals = { v: 1, targetLevel: 3 };
       stubViewport(375);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 3 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 3 · the cards say 3 or 5, one card is your call Why?");
       const share = await openShare();
       expect(previewLine()!.textContent).toBe("Link previews show Bracket 3 (declared). Change");
 
@@ -4776,7 +4778,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
       );
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Your target: Bracket 2 · the cards say 3 or 4, one card is your call Why?");
+      await lineIs("Your target: Bracket 2 · the cards say 3 or 5, one card is your call Why?");
       const share = await openShare();
       fireEvent.click(within(share).getByRole("button", { name: "Change" }));
       const dialog = await pollFor(sheet);
@@ -4801,7 +4803,7 @@ describe("DeckEditor — your target and the answers (Y4b)", () => {
         within(dialog).getByRole("region", { name: "Your target" }).lastElementChild!.textContent;
       stubViewport(1440);
       render(<DeckEditor deckId="deck-1" />);
-      await lineIs("Bracket 3 or 4 · one card is your call Why?");
+      await lineIs("Bracket 3 or 5 · one card is your call Why?");
       const first = await openSheet();
       expect(note(first)).toBe(
         "Shown on your share page. Your target also shows in link previews and where the deck is listed.",

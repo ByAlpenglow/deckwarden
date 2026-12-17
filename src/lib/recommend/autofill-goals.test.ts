@@ -11,7 +11,7 @@
  * - a check that admits everything changes nothing (the windows, the stream);
  * - the lock tier: on with no target and at 4, off at 3 and below;
  * - WAVE4 E's acceptance: the shell a target of 2 builds reads within it
- *   ("Your target: Bracket 2 · nothing here goes past Core"), while the same
+ *   ("Your target: Bracket 2 · nothing here goes past Battlecruiser"), while the same
  *   seed without goals reads above it;
  * - AUTOFILL-REACH (the owner's call of 2026-11-17): a target that is set is
  *   built up to. A shell short of it takes the best-ranked Game Changers in
@@ -258,14 +258,14 @@ describe("autofill with goals (Y6b) — the shell stays inside the target", () =
     }
   });
 
-  it("targets 1 and 2: no Game Changer, no land denial, no two-card combo; extra turns none at 1, one at most at 2 (a kept one counts)", () => {
+  it("targets 1 and 2: no Game Changer, no land denial, no two-card combo; one extra-turn card at most (a kept one counts)", () => {
     for (const seed of SEEDS) {
       for (const t of [1, 2]) {
         const shell = picksOf(shellInput({ seed, goals: goalsFor(t) }));
         expect(count(shell, isGc)).toBe(0);
         expect(count(shell, isMld)).toBe(0);
         expect(completesPair(shell)).toBe(false);
-        expect(count(shell, isTurn)).toBeLessThanOrEqual(t === 1 ? 0 : 1);
+        expect(count(shell, isTurn)).toBeLessThanOrEqual(1);
         expect(shell).toHaveLength(SLOTS); // the plain cards still fill every slot
       }
       const keptTurn = pool.filter(isTurn)[0];
@@ -350,10 +350,11 @@ describe("autofill with goals (Y6b) — the shell stays inside the target", () =
       true,
       true,
     ]);
-    // Magic's threshold is Optimized — the first bracket without a Game Changer allowance.
+    // Magic's threshold is High-Power — the first bracket allowing Permanent Fast Mana.
     const level = BRACKET_RULESET.levels.find((l) => l.level === mtgAutofill.lockMinTarget);
-    expect(level?.name).toBe("Optimized");
-    expect(level?.gameChangers).toBeNull();
+    expect(level?.name).toBe("High-Power");
+    expect(level?.gameChangers).toBe(6);
+    expect(level?.permanentFastMana).toBe(3);
 
     const staple = recs.find((r) => r.name === "Plain 1-9")!; // low in its bucket
     const lowStaple = { ...staple, score: 0.01 };
@@ -411,17 +412,22 @@ describe("WAVE4 E's acceptance: a target-2 shell reads within its target", () =>
       expect(lineOf(free, null).read.minimum).toBeGreaterThan(2);
 
       const held = picksOf(shellInput({ seed, pool: noTurns, goals: goalsFor(2) }));
-      expect(lineOf(held, null).line).toBe("Bracket 1 to 2 · nothing here goes past Core");
-      expect(lineOf(held, 2).line).toBe("Your target: Bracket 2 · nothing here goes past Core");
+      expect(lineOf(held, null).line).toBe("Bracket 1 to 2 · nothing here goes past Battlecruiser");
+      expect(lineOf(held, 2).line).toBe(
+        "Your target: Bracket 2 · nothing here goes past Battlecruiser",
+      );
     }
   });
 
-  it("with extra-turn cards in the pool, a target-2 shell never passes 2: no finding or open question above it", () => {
+  it("with extra-turn cards in the pool, a target-2 shell can ask about reusing a single extra-turn card", () => {
     for (const seed of SEEDS) {
       const { read } = lineOf(picksOf(shellInput({ seed, goals: goalsFor(2) })), 2);
       expect(read.minimum).toBeLessThanOrEqual(2);
       expect(read.conflicts).toEqual([]);
-      expect(read.review.filter((q) => q.raisesTo > 2)).toEqual([]);
+      expect(
+        read.review.filter((q) => q.raisesTo > 2 && !q.id.startsWith("extra-turns:plan-")),
+      ).toEqual([]);
+      expect(read.review).toHaveLength(read.factors.some((f) => f.id === "extra-turns") ? 1 : 0);
     }
   });
 });
@@ -480,12 +486,12 @@ describe("AUTOFILL-REACH — a target that is set is built up to (the owner's ca
     expect(untouched).toBeGreaterThan(0);
   });
 
-  it("a floor already at the target by another road takes nothing: land denial alone shows Bracket 4", () => {
-    // The fixture's own pools put land denial on top, so every target-4 shell already shows 4.
+  it("a floor already at the target by another road takes nothing: land denial alone shows Bracket 5", () => {
+    // The fixture's own pools put land denial on top, so every target-5 shell already shows 4.
     for (const seed of SEEDS) {
-      const shell = buildShell(shellInput({ seed, goals: goalsFor(4) }));
+      const shell = buildShell(shellInput({ seed, goals: goalsFor(5) }));
       expect(count(cardsOf(shell.picks), isMld)).toBeGreaterThan(0);
-      expect(shell).toEqual(buildShell(shellInput({ seed, goals: ceilingOnly(4) })));
+      expect(shell).toEqual(buildShell(shellInput({ seed, goals: ceilingOnly(5) })));
       expect(shell.reach).toBeUndefined();
     }
   });
@@ -559,10 +565,10 @@ describe("AUTOFILL-REACH — a target that is set is built up to (the owner's ca
       expect(count(cardsOf(four.picks), isGc)).toBe(4);
       expect(four.reach).toEqual({ added: 4, short: 0 });
 
-      // No list of cards shows Bracket 5: the four that show 4 come in, and no more.
+      // The pool only offers six. Bracket 5 by count needs seven.
       const five = buildShell(bare({ seed, goals: goalsFor(5) }));
-      expect(count(cardsOf(five.picks), isGc)).toBe(4);
-      expect(five.reach).toEqual({ added: 4, short: 0 });
+      expect(count(cardsOf(five.picks), isGc)).toBe(6);
+      expect(five.reach).toEqual({ added: 6, short: 1 });
     }
     // Where the plan already holds its Game Changers a target-3 shell is untouched: three at most.
     for (const seed of SEEDS) {
@@ -900,7 +906,7 @@ describe("AUTOFILL-TOTAL — a target under a deck total (the owner's decision 1
   });
 
   it("a card that holds the target by another road is not traded for one that merely counts: the list would be shorter of its target", () => {
-    // Land denial alone shows Bracket 4. Ruin 1 ($30, a measured staple, so
+    // Land denial alone shows Bracket 5. Ruin 1 ($30, a measured staple, so
     // the plan takes it) is the one card that does here. Changer 1a ($1)
     // shares its mana value and counts, but one Game Changer shows Bracket 3.
     const ruin = recs.find((r) => r.name === "Ruin 1")!;
@@ -929,18 +935,18 @@ describe("AUTOFILL-TOTAL — a target under a deck total (the owner's decision 1
           tournamentsByCandidate: new Map<string, TournamentSignal>([
             [ruin.cardId, { lists: 9, top4: 4 }],
           ]),
-          goals: goalsFor(4),
+          goals: goalsFor(5),
           ...fit(totalUsd),
         }),
       );
     for (const seed of SEEDS.slice(0, 12)) {
       // $43 against $40: Ruin 1 is the priciest pick and what shows the
-      // target. Changer 1a in its place would leave the list three short,
+      // target. Changer 1a in its place would leave the list six short,
       // so it stays, and four of the $1 picks give way.
       const kept = asked(40, seed);
       expect(held(kept, "Ruin 1")?.tier).toBe("locked");
       expect(held(kept, "Changer 1a")).toBeUndefined();
-      expect(goalsFor(4).missing!(kept.picks.map((p) => p.cardId))).toBeNull();
+      expect(goalsFor(5).missing!(kept.picks.map((p) => p.cardId))).toBeNull();
       expect(costOf(kept)).toBeLessThanOrEqual(40);
       expect(kept.reach).toBeUndefined();
 
@@ -950,7 +956,7 @@ describe("AUTOFILL-TOTAL — a target under a deck total (the owner's decision 1
       expect(held(gone, "Ruin 1")).toBeUndefined();
       expect(held(gone, "Changer 1a")?.tier).toBe("reach");
       expect(costOf(gone)).toBeLessThanOrEqual(20);
-      expect(gone.reach).toEqual({ added: 1, short: 3 });
+      expect(gone.reach).toEqual({ added: 1, short: 6 });
     }
   });
 
@@ -1059,9 +1065,9 @@ describe("AUTOFILL-TOTAL — a target under a deck total (the owner's decision 1
         const cards = cardsOf(draft.picks);
         expect(count(cards, isMld)).toBe(0);
         expect(count(cards, isGc)).toBeLessThanOrEqual(target === 3 ? 3 : 0);
-        expect(count(cards, isTurn)).toBeLessThanOrEqual(target === 1 ? 0 : 1);
-        // A two-card combo is above Brackets 1 and 2 (the Y6b pins above).
-        if (target < 3) expect(completesPair(cards)).toBe(false);
+        expect(count(cards, isTurn)).toBeLessThanOrEqual(1);
+        // Planned two-card combos start at 4.
+        expect(completesPair(cards)).toBe(false);
         // The planner's own check, asked of every pick against the rest of the list.
         const ids = draft.picks.map((p) => p.cardId);
         for (const id of ids) {

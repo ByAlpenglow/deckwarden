@@ -268,32 +268,31 @@ describe("against a target — D7's lines, in plain words", () => {
     expect(whys({ spec: list(gc), add: fifthGc }, 4)).toEqual([]);
   });
 
-  it("mass land denial at 1–3, a possible one as the player's call", () => {
+  it("mass land denial at 1–4, a possible one as the player's call", () => {
     expect(whys({ spec: list([]), add: armageddon }, 3)).toEqual([
-      "Mass land denial. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+      "Mass land denial. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
     ]);
     expect(whys({ spec: list([]), add: liliana }, 2)).toEqual([
-      "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+      "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
     ]);
     // Judged on the card, not the list: a list already over its target still hides it.
     expect(whys({ spec: list(gc), add: liliana }, 2)).toHaveLength(1);
-    expect(whys({ spec: list([]), add: armageddon }, 4)).toEqual([]);
+    expect(whys({ spec: list([]), add: armageddon }, 4)).toHaveLength(1);
+    expect(whys({ spec: list([]), add: armageddon }, 5)).toEqual([]);
   });
 
-  it("extra turns: none at 1; a second card at 2–3 (chaining is the call); any at 4", () => {
-    expect(whys({ spec: list([]), add: turns[0] }, 1)).toEqual([
-      "An extra-turn card. Bracket 1 expects none (Scryfall Tagger)",
-    ]);
+  it("one extra turn fits 1 to 3 and the second card prompts a warning", () => {
+    expect(whys({ spec: list([]), add: turns[0] }, 1)).toEqual([]);
     expect(whys({ spec: list([]), add: turns[0] }, 2)).toEqual([]);
     expect(whys({ spec: list(turns.slice(0, 1)), add: turns[1] }, 2)).toEqual([
-      "A second extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+      "A second extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
     ]);
     expect(whys({ spec: list(turns.slice(0, 2)), add: turns[2] }, 3)).toEqual([
-      "A third extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+      "A third extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
     ]);
-    // At 1 the firm reason leads: the cards prove it.
+    // The same guidance applies at 1.
     expect(whys({ spec: list(turns.slice(0, 1)), add: turns[1] }, 1)).toEqual([
-      "An extra-turn card. Bracket 1 expects none (Scryfall Tagger)",
+      "A second extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
     ]);
     expect(whys({ spec: list(turns.slice(0, 2)), add: turns[2] }, 4)).toEqual([]);
   });
@@ -302,9 +301,10 @@ describe("against a target — D7's lines, in plain words", () => {
     const at = (completes: CompleteCombo[], target: number) =>
       whys({ spec: list([pieceA, pieceB]), add: plain, completes }, target);
     expect(at([twoCard], 2)).toEqual([
-      "Completes a two-card combo. Wizards expects none at Brackets 1 and 2 (Commander Spellbook)",
+      "Completes a two-card combo. Planned combos of this kind start at Bracket 4 (Commander Spellbook)",
     ]);
-    expect(at([twoCard], 3)).toEqual([]);
+    expect(at([twoCard], 3)).toEqual(at([twoCard], 2));
+    expect(at([twoCard], 4)).toEqual([]);
     expect(at([ruthless], 3)).toEqual([
       "Completes a combo that alone makes a deck at least Bracket 4 (Commander Spellbook)",
     ]);
@@ -315,24 +315,22 @@ describe("against a target — D7's lines, in plain words", () => {
     expect(at([spicy], 2)).toEqual([
       "Completes a combo that alone makes a deck at least Bracket 3 (Commander Spellbook)",
     ]);
-    expect(at([withCommander], 3)).toEqual([
-      "Completes a combo that may make a deck Bracket 4, your call (Commander Spellbook)",
-    ]);
+    expect(at([withCommander], 3)).toEqual(at([twoCard], 3));
     expect(at([template], 2)).toEqual([
       "Completes a combo that may make a deck Bracket 4, your call (Commander Spellbook)",
     ]);
     expect(at([exhibition], 1)).toEqual([]);
     expect(at([landCombo], 3)).toEqual([
-      "Completes a combo that alone makes a deck at least Bracket 4 (Commander Spellbook)",
+      "Completes a combo that alone makes a deck at least Bracket 5 (Commander Spellbook)",
     ]);
   });
 
   it("firm before a question within a rule, whichever combo comes first", () => {
-    const c: Case = { spec: list([pieceA, pieceB]), add: plain, completes: [template, twoCard] };
+    const c: Case = { spec: list([pieceA, pieceB]), add: plain, completes: [template, ruthless] };
     expect(whys(c, 2)).toEqual([
-      "Completes a two-card combo. Wizards expects none at Brackets 1 and 2 (Commander Spellbook)",
+      "Completes a combo that alone makes a deck at least Bracket 4 (Commander Spellbook)",
     ]);
-    expect(whys({ ...c, completes: [twoCard, template] }, 2)).toEqual(whys(c, 2));
+    expect(whys({ ...c, completes: [ruthless, template] }, 2)).toEqual(whys(c, 2));
   });
 
   it("one line per rule: a Game Changer that completes a two-card combo names both", () => {
@@ -343,7 +341,7 @@ describe("against a target — D7's lines, in plain words", () => {
     };
     expect(impact(c, 2).map((x) => [x.rule, x.level])).toEqual([
       ["game-changers", 3],
-      ["combo", 3],
+      ["combo", 4],
     ]);
   });
 
@@ -352,9 +350,9 @@ describe("against a target — D7's lines, in plain words", () => {
     const id = `land-denial:${liliana.externalKey}`;
     expect(whys({ ...edge, answers: { rulesetVersion: 1, calls: { [id]: "no" } } }, 2)).toEqual([]);
     expect(whys({ ...edge, answers: { rulesetVersion: 1, calls: { [id]: "yes" } } }, 2)).toEqual([
-      "Mass land denial. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+      "Mass land denial. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
     ]);
-    const chain = `extra-turns:${[turns[0].externalKey, turns[1].externalKey].sort().join("+")}`;
+    const chain = `extra-turns:plan-${[turns[0].externalKey, turns[1].externalKey].sort().join("+")}`;
     expect(
       whys(
         {
@@ -378,15 +376,15 @@ describe("without a target — only what would raise the line", () => {
       "Would make this deck at least Bracket 4: a fourth Game Changer (Wizards' list)",
     ]);
     expect(impact({ spec: list(turns.slice(0, 1)), add: turns[1] }).map((x) => x.why)).toEqual([
-      "Could make this deck Bracket 4: a second extra-turn card, if these turns chain (Scryfall Tagger)",
+      "Could make this deck Bracket 4: a second extra-turn card, if you plan to take multiple extra turns (Scryfall Tagger)",
     ]);
     expect(
       impact({ spec: list([pieceA, pieceB]), add: plain, completes: [twoCard] }).map((x) => x.why),
     ).toEqual([
-      "Would make this deck at least Bracket 3: completes a two-card combo (Commander Spellbook)",
+      "Could make this deck Bracket 4: completes a two-card combo, your call (Commander Spellbook)",
     ]);
     expect(impact({ spec: list([]), add: liliana }).map((x) => x.why)).toEqual([
-      "Could make this deck Bracket 4: possible mass land denial, your call (Scryfall Tagger)",
+      "Could make this deck Bracket 5: possible mass land denial, your call (Scryfall Tagger)",
     ]);
   });
 });

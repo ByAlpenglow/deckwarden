@@ -40,13 +40,13 @@ describe("mtgShellNotes — what the target kept out, one line per rule", () => 
       "Skipped 2 Game Changers. Your Bracket 3 target allows up to three (Wizards' list)",
     ]);
     expect(mtgShellNotes({ "land-denial": 1 }, 3)).toEqual([
-      "Skipped 1 land-denial card. Wizards expects no mass land denial at Brackets 1 to 3 (Scryfall Tagger)",
+      "Skipped 1 land-denial card. Wizards expects no mass land denial at Brackets 1 to 4 (Scryfall Tagger)",
     ]);
     expect(mtgShellNotes({ "extra-turns": 2 }, 1)).toEqual([
-      "Skipped 2 extra-turn cards. Bracket 1 expects none (Scryfall Tagger)",
+      "Skipped 2 more extra-turn cards. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
     ]);
     expect(mtgShellNotes({ "extra-turns": 1 }, 2)).toEqual([
-      "Skipped 1 more extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+      "Skipped 1 more extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
     ]);
     expect(mtgShellNotes({ combo: 3 }, 2)).toEqual([
       "Skipped 3 cards that would complete a combo above your Bracket 2 target (Commander Spellbook)",
@@ -58,8 +58,8 @@ describe("mtgShellNotes — what the target kept out, one line per rule", () => 
       mtgShellNotes({ combo: 1, "extra-turns": 1, "land-denial": 2, "game-changers": 3 }, 2),
     ).toEqual([
       "Skipped 3 Game Changers. Your Bracket 2 target allows none (Wizards' list)",
-      "Skipped 2 land-denial cards. Wizards expects no mass land denial at Brackets 1 to 3 (Scryfall Tagger)",
-      "Skipped 1 more extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+      "Skipped 2 land-denial cards. Wizards expects no mass land denial at Brackets 1 to 4 (Scryfall Tagger)",
+      "Skipped 1 more extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
       "Skipped 1 card that would complete a combo above your Bracket 2 target (Commander Spellbook)",
     ]);
     expect(mtgShellNotes({}, 2)).toEqual([]);
@@ -70,22 +70,22 @@ describe("mtgShellNotes — what the target kept out, one line per rule", () => 
 describe("mtgReachNotes — what building up to the target brought in, and what it is still short", () => {
   it("what came in, at the targets a count of Game Changers shows", () => {
     expect(mtgReachNotes({ added: 1, short: 0 }, 4)).toEqual([
-      "Added 1 Game Changer to show your Bracket 4 target (Wizards' list)",
+      "Added 1 Game Changer toward your Bracket 4 target (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 2, short: 0 }, 4)).toEqual([
-      "Added 2 Game Changers to show your Bracket 4 target (Wizards' list)",
+      "Added 2 Game Changers toward your Bracket 4 target (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 1, short: 0 }, 3)).toEqual([
-      "Added 1 Game Changer to show your Bracket 3 target (Wizards' list)",
+      "Added 1 Game Changer toward your Bracket 3 target (Wizards' list)",
     ]);
   });
 
-  it("a target of 5 is never claimed: the four that show Bracket 4 came in, the most cards can show", () => {
+  it("a target of 5 can be reached with Game Changers", () => {
     expect(mtgReachNotes({ added: 2, short: 0 }, 5)).toEqual([
-      "Added 2 Game Changers to show Bracket 4, the most a list of cards can show (Wizards' list)",
+      "Added 2 Game Changers toward your Bracket 5 target (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 0, short: 1 }, 5)).toEqual([
-      "Still 1 Game Changer short of Bracket 4. Autofill had no more to bring in (Wizards' list)",
+      "Still 1 Game Changer short of Bracket 5. Autofill had no more to bring in (Wizards' list)",
     ]);
   });
 
@@ -98,7 +98,7 @@ describe("mtgReachNotes — what building up to the target brought in, and what 
     ]);
     // Both: what came in first, then what is still missing.
     expect(mtgReachNotes({ added: 2, short: 2, budgetUsd: 5 }, 4)).toEqual([
-      "Added 2 Game Changers to show your Bracket 4 target (Wizards' list)",
+      "Added 2 Game Changers toward your Bracket 4 target (Wizards' list)",
       "Still 2 Game Changers short of Bracket 4. Autofill had no more to bring in under the $5-a-card budget (Wizards' list)",
     ]);
   });
@@ -113,16 +113,16 @@ describe("mtgReachNotes — what building up to the target brought in, and what 
       "Still 4 Game Changers short of Bracket 4. Autofill had no more to bring in from your collection (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 1, short: 0, fromCollection: true }, 3)).toEqual([
-      "Added 1 Game Changer from your collection to show your Bracket 3 target (Wizards' list)",
+      "Added 1 Game Changer from your collection toward your Bracket 3 target (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 2, short: 2, fromCollection: true }, 4)).toEqual([
-      "Added 2 Game Changers from your collection to show your Bracket 4 target (Wizards' list)",
+      "Added 2 Game Changers from your collection toward your Bracket 4 target (Wizards' list)",
       "Still 2 Game Changers short of Bracket 4. Autofill had no more to bring in from your collection (Wizards' list)",
     ]);
     // A target of 5 is still never claimed.
     expect(mtgReachNotes({ added: 3, short: 1, fromCollection: true }, 5)).toEqual([
-      "Added 3 Game Changers from your collection to show Bracket 4, the most a list of cards can show (Wizards' list)",
-      "Still 1 Game Changer short of Bracket 4. Autofill had no more to bring in from your collection (Wizards' list)",
+      "Added 3 Game Changers from your collection toward your Bracket 5 target (Wizards' list)",
+      "Still 1 Game Changer short of Bracket 5. Autofill had no more to bring in from your collection (Wizards' list)",
     ]);
     // No per-card budget applies to an owned card: one handed in beside the flag is not named.
     expect(mtgReachNotes({ added: 0, short: 1, budgetUsd: 5, fromCollection: true }, 3)).toEqual([
@@ -147,8 +147,8 @@ describe("mtgReachNotes — what building up to the target brought in, and what 
     ]);
     // What came in reads as it always has: the count is the planner's, taken after the fit.
     expect(mtgReachNotes({ added: 2, short: 1, totalUsd: 150 }, 5)).toEqual([
-      "Added 2 Game Changers to show Bracket 4, the most a list of cards can show (Wizards' list)",
-      "Still 1 Game Changer short of Bracket 4. Autofill had no more to bring in under your $150 deck total (Wizards' list)",
+      "Added 2 Game Changers toward your Bracket 5 target (Wizards' list)",
+      "Still 1 Game Changer short of Bracket 5. Autofill had no more to bring in under your $150 deck total (Wizards' list)",
     ]);
     expect(mtgReachNotes({ added: 1, short: 0, totalUsd: 150 }, 3)).toEqual(
       mtgReachNotes({ added: 1, short: 0 }, 3),
@@ -218,9 +218,9 @@ const CASES: { name: string; combo: CompleteCombo; words: string | null }[] = [
     words: "This combo alone makes a deck at least Bracket 4",
   },
   {
-    name: "a relevant two-card combo tagged E — Wizards' rule, at least 3",
+    name: "a relevant two-card combo tagged E needs a plan",
     combo: combo("two", [a, b]),
-    words: "A two-card combo alone makes a deck at least Bracket 3",
+    words: "A two-card combo could make a deck Bracket 4, your call",
   },
   {
     name: "S — 3, and 4 is your call",
@@ -238,9 +238,9 @@ const CASES: { name: string; combo: CompleteCombo; words: string | null }[] = [
     words: "This combo alone makes a deck at least Bracket 2",
   },
   {
-    name: "infinite turns — at least 4, whatever the tag",
+    name: "infinite turns — 4 when planned",
     combo: combo("t", [a, b, c], { relevant: false, results: ["Infinite turns"] }),
-    words: "This combo alone makes a deck at least Bracket 4",
+    words: "This combo could make a deck Bracket 4, your call",
   },
   {
     name: "a template combo — only a call",
@@ -272,12 +272,12 @@ describe("mtgComboBadge · one combo on its own, as the list's read reads it", (
     }
   });
 
-  it("with your commander: a two-card combo, and a rating the commander may raise is your call", () => {
+  it("a three-piece combo with your commander may be faster", () => {
     const k = combo("cmd", [commander, a, b]);
     expect(mtgComboBadge(k, COMMANDER)).toEqual({
-      level: 3,
+      level: 1,
       callLevel: 4,
-      words: "A two-card combo with your commander alone makes a deck Bracket 3 or 4, your call",
+      words: "This combo could make a deck Bracket 4, your call",
       source: "Commander Spellbook",
     });
     // Without knowing the commander it's a three-card combo rated E: nothing.

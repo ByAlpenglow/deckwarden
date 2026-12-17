@@ -158,7 +158,11 @@ afterEach(() => {
 function renderSheet({
   specials = [conscripts, rhystic, rift, cradle],
   combos = [KIKI] as CompleteCombo[],
-  goals = { v: 1, targetLevel: 2 } as DeckGoals,
+  goals = {
+    v: 1,
+    targetLevel: 2,
+    answers: { rulesetVersion: 2, calls: { "combo:plan-kiki": "yes", "combo:plan-oracle": "yes" } },
+  } as DeckGoals,
   owned = null as ReadonlySet<string> | null,
   phone = false,
 } = {}) {
@@ -221,7 +225,14 @@ describe("TargetFitSheet — the asks", () => {
       format: "commander",
       leaderIds: [kiki.id],
       entries: entries.slice(1).map((e) => ({ cardId: e.cardId, qty: e.qty })),
-      goals: { v: 1, targetLevel: 2 },
+      goals: {
+        v: 1,
+        targetLevel: 2,
+        answers: {
+          rulesetVersion: 2,
+          calls: { "combo:plan-kiki": "yes", "combo:plan-oracle": "yes" },
+        },
+      },
       cardId: rift.id,
     });
     // Rows under each conflict's own sentence.
@@ -232,8 +243,8 @@ describe("TargetFitSheet — the asks", () => {
     expect(
       [...gc.querySelectorAll<HTMLElement>("[data-fit-row]")].map((r) => name(r.dataset.fitRow!)),
     ).toEqual(["Cyclonic Rift", "Rhystic Study"]);
-    const combo = sheet.querySelector<HTMLElement>('[data-fit-fix="combo:kiki"]')!;
-    expect(combo.textContent).toContain("Two-card combo with your commander");
+    const combo = sheet.querySelector<HTMLElement>('[data-fit-fix="combo:plan-kiki"]')!;
+    expect(combo.textContent).toContain("You plan to use this combo.");
     expect(within(sheet).getByRole("button", { name: "Swap 3 cards" })).toHaveProperty(
       "disabled",
       false,
@@ -485,7 +496,16 @@ describe("TargetFitSheet — the after-check", () => {
       ids.includes(maker.cardId)
         ? [{ ...KIKI, key: "maker", cardPieces: [kiki.id, maker.cardId].sort() }]
         : [];
-    const { sheet } = renderSheet();
+    const { sheet } = renderSheet({
+      goals: {
+        v: 1,
+        targetLevel: 2,
+        answers: {
+          rulesetVersion: 2,
+          calls: { "combo:plan-kiki": "yes", "combo:plan-maker": "yes" },
+        },
+      },
+    });
     const line = await verdict("still");
     expect(line.textContent).toContain(
       "After these swaps, these still put the deck above Bracket 2:",
@@ -495,11 +515,9 @@ describe("TargetFitSheet — the after-check", () => {
       "After these swaps, 2 things still put the deck above Bracket 2.",
     );
     const rows = [...line.querySelectorAll<HTMLElement>("[data-after-conflict]")];
-    expect(rows.map((r) => r.dataset.afterConflict)).toEqual(["game-changers", "combo:maker"]);
+    expect(rows.map((r) => r.dataset.afterConflict)).toEqual(["game-changers", "combo:plan-maker"]);
     expect(rows[0].textContent).toBe("1 Game Changer: Gaea's Cradle. Brackets 1 and 2 allow none.");
-    expect(rows[1].textContent).toContain(
-      "Two-card combo with your commander: Alt Maker + Kiki-Jiki",
-    );
+    expect(rows[1].textContent).toContain("You plan to use this combo. Alt Maker + Kiki-Jiki");
   });
 
   it("a facts failure is said plainly, with Retry; the swap stays the player's call", async () => {

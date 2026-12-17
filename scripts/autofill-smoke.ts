@@ -31,18 +31,16 @@
  * real adapter, never passes 2; a target of 3 holds three Game Changers at
  * most; goals that don't fit the game answer 400.
  *
- * AUTOFILL-REACH adds a target that is built up to: Etali, Primal Storm at
- * seed 424242 plans three Game Changers with no target (step 0's case); at
- * a target of 4 the fourth comes in for a sampled pick, card for card and
- * group for group, the note counts it, and the shell's own read has its
- * floor at 4; a target of 5 takes the same four and never names Bracket 5.
+ * AUTOFILL-REACH checks Etali at seed 424242 against the December 2026
+ * data. Its four Game Changers already fit High-Power. Reaching Unlimited
+ * by count brings in three more, borrowing one adjacent mana slot.
  *
  * AUTOFILL-TOTAL adds a deck total, with the two examples its measurement
  * recorded on the dev branch (2026-11-25, 57 commander sets at five seeds):
  * Etali, Primal Storm at seed 424242 with $100 lands at or under it, the
  * whole deck priced from the answer's own cards, every group as full as
  * without a total and every card that came in marked; Sheoldred, the
- * Apocalypse cannot (the commander alone costs more than $100 there), and
+ * Apocalypse exceeds a $50 total (the commander alone costs more), and
  * the note says so, naming the commander and what the deck comes to. Prices
  * move: where an example stops being one, its check says so and the example
  * wants replacing.
@@ -124,7 +122,7 @@ interface ShellResponse {
   notes: string[];
   totals: { picks: number; estUsd: number | null; unpriced: number };
   issues: { code?: string; severity: string; message: string; cardIds?: string[] }[];
-  cards: { id: string; name: string; cheapestUsd?: number | null }[];
+  cards: { id: string; externalKey: string; name: string; cheapestUsd?: number | null }[];
   /** AUTOFILL-TOTAL: the whole deck against its total, only when one was sent. */
   deck?: {
     totalUsd: number;
@@ -391,17 +389,26 @@ async function main() {
       factsRes.status === 200 &&
         read.minimum <= 2 &&
         read.conflicts.length === 0 &&
-        read.review.every((q) => q.raisesTo <= 2) &&
-        /^Your target: Bracket 2 · (nothing here goes past Core|the cards say at least 2)$/.test(
+        read.review.every(
+          (q) => q.raisesTo <= 2 || (q.id.startsWith("extra-turns:plan-") && q.cards.length === 1),
+        ) &&
+        /^Your target: Bracket 2 · (nothing here goes past Battlecruiser|the cards say at least 2|the cards say (1 to 2|2) or 4, planning multiple extra turns is your call)$/.test(
           line,
         ),
       { minimum: read.minimum, conflicts: read.conflicts, status: read.status },
     );
   }
   const g3 = await autofill({ ...body, goals: { v: 1, targetLevel: 3 } });
+  const permanentFastMana = (r: ShellResponse) =>
+    flagged(r, "game_changer").filter((pk) => {
+      const card = r.cards.find((c) => c.id === pk.cardId)!;
+      return brackets.guide!.list.category!(card.externalKey) === "Permanent Fast Mana";
+    });
   check(
-    "target 3: three Game Changers at most",
-    g3.status === 200 && flagged(g3.json, "game_changer").length <= 3,
+    "target 3: three Game Changers at most and no Permanent Fast Mana",
+    g3.status === 200 &&
+      flagged(g3.json, "game_changer").length <= 3 &&
+      permanentFastMana(g3.json).length === 0,
     flagged(g3.json, "game_changer").length,
   );
   const gBad = await autofill({ ...body, goals: { v: 1, targetLevel: 9 } });
@@ -413,11 +420,7 @@ async function main() {
 
   // -------------------------------------------------------- AUTOFILL-REACH
   // A target that is set is built up to (the owner's call of 2026-11-17).
-  // The case is step 0's (AUTOFILL-TARGET, 2026-11-16): Etali, Primal Storm
-  // at seed 424242 plans three Game Changers with no target, and planned the
-  // same shell at a target of 4 ("the cards say at least 3", twelve more in
-  // its pools). Counted by the flags the read itself takes and by the read's
-  // floor, which stale feeds on the dev branch cannot move.
+  // The December pool already reaches 4. Exercise the swap planner at 5.
   console.log("\nEtali — a target that is set is built up to (AUTOFILL-REACH) — 3 POSTs:");
   const etali = await findCard("Etali, Primal Storm");
   const etaliBody = { game: "mtg", format: "commander", leaderIds: [etali.id], seed: 424_242 };
@@ -427,8 +430,8 @@ async function main() {
   const changers = (r: ShellResponse) => flagged(r, "game_changer").length;
   const had = changers(e0.json);
   check(
-    `no target: 99 picks and fewer than four Game Changers (${had}), so the case is still a case`,
-    e0.status === 200 && qty(e0.json) === 99 && had < 4,
+    `no target: the Etali fixture starts with four Game Changers (${had})`,
+    e0.status === 200 && qty(e0.json) === 99 && had === 4,
     had,
   );
   check(
@@ -436,32 +439,58 @@ async function main() {
     e4.status === 200 && qty(e4.json) === 99 && changers(e4.json) === 4,
     e4.json.error ?? changers(e4.json),
   );
-  const cameIn = e4.json.picks.filter((pk) => pk.tier === "reach");
+  check(
+    "target 4: at most three Permanent Fast Mana and no mass land denial",
+    permanentFastMana(e4.json).length <= 3 && flagged(e4.json, "mld").length === 0,
+    e4.json.notes,
+  );
+  check(
+    "target 4: the deck already meets the target and needs no swaps",
+    picksKey(e4.json) === picksKey(e0.json) && e4.json.notes.length === 0,
+    e4.json.notes,
+  );
+  check(
+    "target 5: seven Game Changers reach Unlimited by total count",
+    e5.status === 200 && qty(e5.json) === 99 && changers(e5.json) === 7,
+    { notes: e5.json.notes, total: changers(e5.json) },
+  );
+  const cameIn = e5.json.picks.filter((pk) => pk.tier === "reach");
   const cameInIds = new Set(cameIn.map((pk) => pk.cardId));
   check(
-    `target 4: ${4 - had} came in, each marked and each a Game Changer`,
-    cameIn.length === 4 - had &&
-      flagged(e4.json, "game_changer").filter((pk) => cameInIds.has(pk.cardId)).length ===
+    `target 5: ${7 - had} came in, each marked and each a Game Changer`,
+    cameIn.length === 7 - had &&
+      flagged(e5.json, "game_changer").filter((pk) => cameInIds.has(pk.cardId)).length ===
         cameIn.length,
-    cameIn.map((pk) => nameOf(e4.json, pk.cardId)),
+    cameIn.map((pk) => nameOf(e5.json, pk.cardId)),
   );
   const e0Ids = new Set(e0.json.picks.map((pk) => pk.cardId));
-  const e4Ids = new Set(e4.json.picks.map((pk) => pk.cardId));
-  const wentOut = e0.json.picks.filter((pk) => !e4Ids.has(pk.cardId));
+  const e5Ids = new Set(e5.json.picks.map((pk) => pk.cardId));
+  const wentOut = e0.json.picks.filter((pk) => !e5Ids.has(pk.cardId));
   check(
-    "target 4: a swap, card for card: every other pick is the no-target shell's, and what left was sampled",
-    e4.json.picks.filter((pk) => !e0Ids.has(pk.cardId)).length === cameIn.length &&
+    "target 5: a swap, card for card: every other pick is the no-target shell's, and what left was sampled",
+    e5.json.picks.filter((pk) => !e0Ids.has(pk.cardId)).length === cameIn.length &&
       wentOut.length === cameIn.length &&
       wentOut.every((pk) => pk.tier === "sampled"),
     wentOut.map((pk) => `${nameOf(e0.json, pk.cardId)} (${pk.tier})`),
   );
   check(
-    "target 4: every group holds what it held",
+    "target 4: the original mana curve and lands are unchanged",
     JSON.stringify(e4.json.groups) === JSON.stringify(e0.json.groups),
     e4.json.groups,
   );
-  const reachNote = `Added ${cameIn.length} Game Changer${cameIn.length === 1 ? "" : "s"} to show your Bracket 4 target (Wizards' list)`;
-  check(`target 4: "${reachNote}"`, e4.json.notes.includes(reachNote), e4.json.notes);
+  // No replaceable zero-drop remains for the last swap. Only the nearest
+  // bucket may donate the missing slot in this fixture.
+  const expectedGroups = e0.json.groups.map((group) => ({
+    ...group,
+    picks: group.picks + (group.id === "curve-0" ? 1 : group.id === "curve-1" ? -1 : 0),
+  }));
+  check(
+    "target 5: one zero-mana Game Changer borrows from the adjacent one-mana slot",
+    JSON.stringify(e5.json.groups) === JSON.stringify(expectedGroups),
+    { before: e0.json.groups, after: e5.json.groups },
+  );
+  const reachNote = `Added ${cameIn.length} Game Changer${cameIn.length === 1 ? "" : "s"} toward your Bracket 5 target (Wizards' list)`;
+  check(`target 5: "${reachNote}"`, e5.json.notes.includes(reachNote), e5.json.notes);
   // The shell's own read, its facts from the facts route: the floor is the target.
   const etaliIds = [...new Set([etali.id, ...e4.json.picks.map((pk) => pk.cardId)])].sort();
   const etaliFactsRes = await fetch(
@@ -500,18 +529,6 @@ async function main() {
     etaliFactsRes.status === 200 && etaliRead.minimum === 4 && etaliRead.conflicts.length === 0,
     { minimum: etaliRead.minimum, conflicts: etaliRead.conflicts, status: etaliRead.status },
   );
-  check(
-    "target 5: the same four come in, and the note names Bracket 4, never 5",
-    e5.status === 200 &&
-      changers(e5.json) === 4 &&
-      picksKey(e5.json) === picksKey(e4.json) &&
-      e5.json.notes.includes(
-        `Added ${cameIn.length} Game Changer${cameIn.length === 1 ? "" : "s"} to show Bracket 4, the most a list of cards can show (Wizards' list)`,
-      ) &&
-      e5.json.notes.every((n) => !/Bracket 5/.test(n)),
-    e5.json.notes,
-  );
-
   // -------------------------------------------------------- AUTOFILL-TOTAL
   // A deck total (the owner's idea 5 of 2026-11-24): the list is fitted
   // under it, or a note says how far over it is and why. The whole deck is
@@ -572,17 +589,17 @@ async function main() {
     format: "commander",
     leaderIds: [sheoldred.id],
     seed: 424_242,
-    totalUsd: 100,
+    totalUsd: 50,
   });
   const overCents = tooDear.status === 200 ? deckCents(tooDear.json, [sheoldred.id]) : NaN;
   const commanderUsd = tooDear.json.cards?.find((c) => c.id === sheoldred.id)?.cheapestUsd ?? null;
   check(
-    `Sheoldred at $100 cannot: the commander alone is $${commanderUsd}, and the whole deck costs $${(overCents / 100).toFixed(2)} (the example holds while the commander costs more than the total)`,
+    `Sheoldred at $50 cannot: the commander alone is $${commanderUsd}, and the whole deck costs $${(overCents / 100).toFixed(2)} (the example holds while the commander costs more than the total)`,
     tooDear.status === 200 &&
       qty(tooDear.json) === 99 &&
       commanderUsd !== null &&
-      commanderUsd > 100 &&
-      overCents > 100_00 &&
+      commanderUsd > 50 &&
+      overCents > 50_00 &&
       tooDear.json.deck !== undefined &&
       Math.round(tooDear.json.deck.estUsd * 100) === overCents,
     tooDear.json.error ?? { commanderUsd, overCents, deck: tooDear.json.deck },
@@ -591,7 +608,7 @@ async function main() {
   check(
     `…and one note says so, naming the commander and what the deck comes to: "${overNote}"`,
     overNote !== undefined &&
-      /^Your commander comes to about \$\d[\d,.]*, already over your \$100 deck total\. Autofill picked the cheapest cards that fit, and the deck comes to about \$\d[\d,.]*\.$/.test(
+      /^Your commander comes to about \$\d[\d,.]*, already over your \$50 deck total\. Autofill picked the cheapest cards that fit, and the deck comes to about \$\d[\d,.]*\.$/.test(
         overNote,
       ) &&
       overNote.includes(`about $${Math.round(overCents / 100).toLocaleString("en-US")}.`),

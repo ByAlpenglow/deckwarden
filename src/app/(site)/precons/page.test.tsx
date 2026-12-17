@@ -102,8 +102,8 @@ describe("/precons", () => {
     // Newest first: Merciless Rage (2019), Breed Lethality (2016), Counterpunch (2011).
     expect(lines).toEqual([
       "Bracket read needs a legal list · 1 banned card",
-      "At least Bracket 3 (Upgraded)",
-      "Bracket 1 to 2 · nothing here goes past Core",
+      "At least Bracket 3 (Clash)",
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser",
     ]);
     // The facts are read once for the page, never per tile.
     expect(loadPreconBracketFacts).toHaveBeenCalledTimes(1);

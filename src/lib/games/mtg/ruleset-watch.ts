@@ -26,12 +26,15 @@ interface PinnedGameChangers {
   md5: string;
 }
 
-function recorded(stats: unknown): { count: number; md5: string } | null {
+function recorded(stats: unknown) {
   if (typeof stats !== "object" || stats === null) return null;
   const gc = (stats as { game_changers?: unknown }).game_changers;
   if (typeof gc !== "object" || gc === null) return null;
-  const { count, md5 } = gc as { count?: unknown; md5?: unknown };
-  return typeof count === "number" && typeof md5 === "string" ? { count, md5 } : null;
+  // Earlier runs recorded membership only.
+  const { count, md5, category_mismatches = 0 } = gc as Record<string, unknown>;
+  return typeof count === "number" && typeof md5 === "string"
+    ? { count, md5, category_mismatches }
+    : null;
 }
 
 export function watchGameChangers(
@@ -48,10 +51,16 @@ export function watchGameChangers(
     };
   }
   const ruleset = `the ruleset: ${pinned.count} cards as of ${pinned.asOf} (md5 ${pinned.md5})`;
-  if (seen.md5 !== pinned.md5) {
+  if (seen.count !== pinned.count || seen.md5 !== pinned.md5) {
     return {
       ok: false,
       message: `${GAME_CHANGERS_CHANGED}\nScryfall: ${seen.count} cards (md5 ${seen.md5}) in ${where} · ${ruleset}.`,
+    };
+  }
+  if (seen.category_mismatches !== 0) {
+    return {
+      ok: false,
+      message: `Game Changer categories differ from the reviewed list in ${where}. Check Wizards' categories and the Scryfall ingest log before updating game-changers.ts.`,
     };
   }
   return {

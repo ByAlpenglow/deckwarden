@@ -39,29 +39,16 @@
  * questions only the player can answer, and what it couldn't check — never
  * one authoritative number. The highest rule wins.
  *
- * Spellbook's deck ladder, adjusted to Wizards' text in both directions:
- * - stricter where Spellbook is lenient: a relevant two-card combo (at most
- *   two cards besides your commander, no template) reads at least Bracket 3
- *   whatever its tag — Wizards bars two-card infinite combos below 3;
- * - "your call" where Spellbook over-escalates: two or more extra-turn cards
- *   (Wizards bars chaining them, not having them) and edge land denial;
- * - a combo's tag is read as stored, never recomputed (our rows keep no
- *   mana_value_needed, prerequisites or zones): R at least 4, S "3 or 4",
- *   P at least 3, O "2 or 3", C at least 2, E nothing.
- *
- * Spellbook rates a combo without knowing the commander, counting every
- * commander-eligible piece as "arguable". In a deck the commander is always
- * there, which can only make a combo more two-card — and that matters only
- * for tags E, O and S: C, P and R already count it as definitely two-card or
- * top. So a combo that uses your commander and is tagged E, O or S is a
- * question ("it may be faster with your commander"); our own two-card rule
- * already counts the commander as always available.
+ * A list shows possible interactions, not intent. Ask about planned
+ * two-card combos and multiple turns, including a repeated single card.
+ * Commander Spellbook tags still guide other interactions. A required
+ * template is always a question. A tag is never a legality ruling.
  *
  * Never lower: a source that is missing, stale or switched off adds a
  * "Couldn't check" line and makes the read `unavailable` — its minimum is
  * then only a floor — while whatever its data still shows keeps counting.
- * Tutors and fast mana never count (Wizards dropped tutor limits on
- * 2025-10-21). A banned or not-legal card blocks the read.
+ * Only reviewed Game Changers count toward the Permanent Fast Mana cap.
+ * A banned or not-legal card blocks the read at every level.
  */
 import type {
   BracketAnswers,
@@ -80,6 +67,7 @@ import type {
   CardData,
   CompleteCombo,
   FeedFreshness,
+  FormatDef,
   IngestRunFacts,
 } from "../types";
 import type { MtgAttrs } from "./attrs";
@@ -93,7 +81,9 @@ import {
   mtgBracketTable,
 } from "./bracket-line";
 import { BRACKET_RULESET, type BracketLevel } from "./bracket-ruleset";
+import { REVIEWED_GAME_CHANGERS } from "./game-changers";
 import { mtgFormat } from "./formats";
+import { watchGameChangers } from "./ruleset-watch";
 import { bracketTagOf, type SpellbookBracketTag } from "./spellbook-tags";
 import { mtgBracketSpeed } from "./speed";
 import { legalityIssue } from "./validate";
@@ -120,8 +110,6 @@ const TAG_LEVEL: Record<SpellbookBracketTag, number> = { R: 4, S: 3, P: 3, O: 2,
 const TAG_UP_TO: Partial<Record<SpellbookBracketTag, number>> = { S: 4, O: 3 };
 /** The tags a known commander can raise (the others already count the combo as two-card, or top). */
 const COMMANDER_CAN_RAISE: ReadonlySet<SpellbookBracketTag> = new Set(["E", "O", "S"]);
-/** Spellbook's "fast": a combo that needs this much mana or less (its speed 4). */
-const FAST_COMBO_MANA = 4;
 
 // --- The ruleset, read as levels ------------------------------------------------
 
@@ -137,15 +125,21 @@ const levelOf = (n: number): BracketLevel => LEVELS.find((l) => l.level === n)!;
 function gameChangerLevel(n: number): number {
   return lowestLevel((l) => l.gameChangers === null || l.gameChangers >= n);
 }
+function fastManaLevel(n: number): number {
+  return lowestLevel((l) => l.permanentFastMana === null || l.permanentFastMana >= n);
+}
+function isPermanentFastMana(card: MtgCard): boolean {
+  return (
+    card.attrs.game_changer === true && REVIEWED_GAME_CHANGERS.get(card.externalKey) === "fastmana"
+  );
+}
+
 const LAND_DENIAL_LEVEL = lowestLevel((l) => l.landDenial);
-const EXTRA_TURN_LEVEL = lowestLevel((l) => l.extraTurns !== "none");
-const CHAINED_TURNS_LEVEL = lowestLevel((l) => l.extraTurns === "any");
-const TWO_CARD_LEVEL = lowestLevel((l) => l.twoCardCombos !== "none");
-/** Spellbook's R for "control of every opponent" (no Wizards text names it). */
+const MULTIPLE_TURNS_LEVEL = lowestLevel((l) => l.extraTurns === "any");
+const TWO_CARD_LEVEL = lowestLevel((l) => l.twoCardCombos === "any");
 const CONTROL_ALL_LEVEL = TAG_LEVEL.R;
-/** Wizards' turn line for Bracket 3, the yardstick for "early". */
-const EARLY_TURN = levelOf(TWO_CARD_LEVEL).turns!;
-/** "Usually wins or locks the table before turn 6" — the first bracket expecting fewer turns. */
+// Pace is a play-style estimate, independent of the turn a combo is used.
+const EARLY_TURN = levelOf(3).turns!;
 const FAST_DECK_LEVEL = lowestLevel((l) => l.turns === null || l.turns < EARLY_TURN);
 /** "Staples and high card quality" — Bracket 3's own words. */
 const QUALITY_LEVEL = 3;
@@ -189,7 +183,7 @@ function field(v: unknown, key: string): Record<string, unknown> | null {
 
 /**
  * The latest successful Scryfall and Spellbook runs → each feed's freshness.
- * - Game Changers: the Scryfall run recorded `game_changers` (every run since Y3a).
+ * - Game Changers: the Scryfall run matches the reviewed list and categories.
  * - Land denial / extra turns: Tagger's status per flag — fresh reads the run's
  *   date, kept reads its `stale_since`, disabled is off.
  * - Combos: the Spellbook run recorded `bracket_tags` (a run before Y3a didn't).
@@ -209,10 +203,13 @@ export function mtgBracketFreshness(
   };
 
   const gc = field(scryfall?.stats, "game_changers");
-  const gameChangers =
-    scryfall && gc && typeof gc.count === "number" && typeof gc.md5 === "string"
+  // A new feed can be recent but incompatible with the reviewed category map.
+  let gameChangers = missing;
+  if (scryfall && gc && typeof gc.count === "number" && typeof gc.md5 === "string") {
+    gameChangers = watchGameChangers(scryfall).ok
       ? timed(scryfall.startedAt)
-      : missing;
+      : { state: "unreviewed", asOf: scryfall.startedAt };
+  }
 
   const tagger = field(scryfall?.stats, "tagger");
   const taggerFeed = (flag: "mld" | "extra_turn"): FeedFreshness => {
@@ -293,7 +290,7 @@ const byName = (a: MtgCard, b: MtgCard) => a.name.localeCompare(b.name, "en");
 /**
  * "How it plays" (Y4b asks them): each answer only ever raises the read.
  * `table` (Y5) is what the share page tells the pod an answer means, under
- * the owner's name — D6's "Pace (owner): doesn't usually win before turn 6".
+ * the owner's name — D6's "Pace (owner): doesn't usually win before turn 7".
  */
 export const MTG_BRACKET_QUESTIONS = [
   {
@@ -320,6 +317,15 @@ export const MTG_BRACKET_QUESTIONS = [
     },
   },
   {
+    key: "unlimited",
+    question: "Built to win as quickly as possible, even outside cEDH?",
+    table: {
+      label: "Goal (owner)",
+      yes: "built for the fastest win",
+      no: "not aiming for the fastest win",
+    },
+  },
+  {
     key: "cedh",
     question: "Tuned for the cEDH metagame?",
     table: { label: "cEDH (owner)", yes: "tuned for the cEDH metagame", no: "not tuned for cEDH" },
@@ -331,14 +337,14 @@ function assumptionsFor(gameChangersAsOf: string | null): string[] {
   const timed = LEVELS.filter((l) => l.turns !== null);
   const turns = joinAnd(timed.map((l) => String(l.turns)));
   return [
-    `Reads the card list only. It can't see how fast your deck wins. Wizards expects games to last at least ${turns} turns at Brackets ${timed[0].level} to ${timed[timed.length - 1].level}.`,
-    `A combo counts as fast when it needs ${FAST_COMBO_MANA} mana or less to assemble (Commander Spellbook).`,
-    "Your commander counts as always available.",
-    "Tutors and fast mana don't change the read. Wizards dropped tutor limits in October 2025.",
-    "Land-denial and extra-turn lists are Scryfall community tags, not Wizards lists.",
+    `Reads the card list only. It can't see how fast your deck wins. Wizards suggests about ${turns} setup turns for Brackets ${timed[0].level} to ${timed[timed.length - 1].level}, respectively.`,
+    "Commander Spellbook ratings estimate combo strength. Your table decides how to handle exceptions.",
+    "A commander counts as a piece of a two-card combo. We ask about your plans because accidental combos can happen.",
+    "Only Game Changers in the Permanent Fast Mana category count toward its limit. Sol Ring is outside that list. There is no separate tutor limit.",
+    "Scryfall community tags identify potential land denial and extra turns.",
     "Combos no EDHREC deck has played aren't checked.",
     gameChangersAsOf
-      ? `Game Changers: Wizards' list as of ${dateLabel(gameChangersAsOf)}.`
+      ? `Scryfall last checked Game Changers on ${dateLabel(gameChangersAsOf)}.`
       : "Game Changers: Wizards' list.",
   ];
 }
@@ -371,6 +377,8 @@ function uncheckedFeed(feed: BracketFeed, f: FeedFreshness | null): BracketFacto
   const w = FEED_WORDS[feed];
   let why: string;
   if (f === null) why = "its freshness didn't load";
+  else if (f.state === "unreviewed")
+    why = "the latest list or its categories changed and need review";
   else if (f.state === "off") why = `${w.data} is switched off`;
   else if (f.state === "stale" && f.asOf)
     why = `${w.data} hasn't refreshed since ${dateLabel(f.asOf)}`;
@@ -418,15 +426,20 @@ function readCombo(
   const base = { id: `combo:${combo.key}`, cards: pieces.map((c) => c.id), combo: combo.key };
   const commanderMayRaise = usesCommander && tag !== null && COMMANDER_CAN_RAISE.has(tag);
 
+  // Old answers concerned timing or missing pieces, never intent. Use a
+  // distinct call key so a previous "no" cannot waive the new question.
+  const twoCard = combo.relevant === true && combo.cardPieces.length + combo.templates.length <= 2;
+  const plan = twoCard || !!turns;
+  const intentId = `combo:plan-${combo.key}`;
   // A combo that needs a template is never confirmed by the list: one
   // question, whose "yes" is what the combo would prove with it.
   if (combo.templates.length > 0) {
     const ifMet = Math.max(
       landDenial ? LAND_DENIAL_LEVEL : 1,
-      turns ? CHAINED_TURNS_LEVEL : 1,
+      turns ? MULTIPLE_TURNS_LEVEL : 1,
       controlAll ? CONTROL_ALL_LEVEL : 1,
       tag ? (TAG_UP_TO[tag] ?? TAG_LEVEL[tag]) : 1,
-      combo.relevant === true && others.length + combo.templates.length <= 2 ? TWO_CARD_LEVEL : 1,
+      twoCard ? TWO_CARD_LEVEL : 1,
       commanderMayRaise ? TAG_LEVEL.R : 1,
     );
     return {
@@ -437,7 +450,10 @@ function readCombo(
         ifMet > 1
           ? {
               ...base,
-              question: "Does your deck have the rest of this combo?",
+              id: plan ? intentId : base.id,
+              question: plan
+                ? "Do you have the missing pieces and plan to use this combo?"
+                : "Does your deck have the rest of this combo?",
               because: `${label} also needs ${joinAnd(combo.templates)}.`,
               source: BRACKET_SOURCES.spellbook,
               raisesTo: ifMet,
@@ -447,7 +463,25 @@ function readCombo(
     };
   }
 
-  const twoCard = combo.relevant === true && others.length <= 2;
+  if (plan && !landDenial) {
+    const labelKind = twoCard ? "two-card combo" : "extra-turn combo";
+    return {
+      label,
+      cards: base.cards,
+      factor: null,
+      question: {
+        ...base,
+        id: intentId,
+        question: `Do you plan to use this ${labelKind}?`,
+        because: turns
+          ? `${label} can give you multiple extra turns. Only planned turns count.`
+          : `${label} can work together. Planned two-card combos start at Bracket ${TWO_CARD_LEVEL}, even late in the game.`,
+        source: twoCard ? BRACKET_SOURCES.twoCard : BRACKET_SOURCES.spellbook,
+        raisesTo: turns ? MULTIPLE_TURNS_LEVEL : TWO_CARD_LEVEL,
+      },
+      unchecked: tag === null || combo.relevant === null,
+    };
+  }
   // Every rule that fires; the highest names the factor (`what` is the
   // result it read, when the rule is about one).
   const rules: { level: number; what?: string; words: string; source: string }[] = [];
@@ -462,17 +496,6 @@ function readCombo(
       )} none.`,
       source: BRACKET_SOURCES.spellbook,
     });
-  if (turns)
-    rules.push({
-      level: CHAINED_TURNS_LEVEL,
-      what: "infinite turns",
-      words: `${bracketsVerb(
-        levelsWhere((l) => l.extraTurns !== "any"),
-        "expects",
-        "expect",
-      )} no chained extra turns.`,
-      source: BRACKET_SOURCES.spellbook,
-    });
   if (controlAll)
     rules.push({
       level: CONTROL_ALL_LEVEL,
@@ -483,18 +506,8 @@ function readCombo(
   if (tag === "R")
     rules.push({
       level: TAG_LEVEL.R,
-      words: `${twoCard ? "A fast one. " : ""}Commander Spellbook rates it Bracket ${TAG_LEVEL.R}.`,
+      words: `Commander Spellbook rates it Bracket ${TAG_LEVEL.R}.`,
       source: BRACKET_SOURCES.spellbook,
-    });
-  if (twoCard)
-    rules.push({
-      level: TWO_CARD_LEVEL,
-      words: `${bracketsVerb(
-        levelsWhere((l) => l.twoCardCombos === "none"),
-        "expects",
-        "expect",
-      )} none.`,
-      source: BRACKET_SOURCES.twoCard,
     });
   if (tag !== null && tag !== "R" && tag !== "E") {
     const upTo = TAG_UP_TO[tag];
@@ -531,7 +544,7 @@ function readCombo(
     factor: top
       ? {
           ...base,
-          sentence: `${twoCard ? (usesCommander ? "Two-card combo with your commander" : "Two-card combo") : "Combo"}: ${label}${top.what ? ` (${top.what})` : ""}. ${top.words}`,
+          sentence: `Combo: ${label}${top.what ? ` (${top.what})` : ""}. ${top.words}`,
           source: top.source,
           atLeast: top.level,
           change:
@@ -559,6 +572,10 @@ function readCombo(
 
 // --- The read ------------------------------------------------------------------------------
 
+function extraTurnPlan(keys: string[]): string {
+  return `extra-turns:plan-${keys.sort().join("+")}`;
+}
+
 function suggestedLevel(
   minimum: number,
   answers: BracketAnswers | null | undefined,
@@ -570,16 +587,31 @@ function suggestedLevel(
     floor = floor === null ? n : Math.max(floor, n);
   };
   const play = answers.play ?? {};
-  if (play.cedh === "yes") raise(TOP_LEVEL);
+  if (play.cedh === "yes" || play.unlimited === "yes") raise(TOP_LEVEL);
   if (play.fast === "yes") raise(FAST_DECK_LEVEL);
   if (play.quality === "yes") raise(QUALITY_LEVEL);
   if (play.theme === "no") raise(NOT_THEME_LEVEL);
   if (play.theme === "yes") raise(1);
   for (const q of review) {
     if (q.answer === "yes") raise(q.raisesTo);
-    else if (q.answer === "no") raise(1);
+    // Declining a plan alone cannot distinguish Exhibition from Battlecruiser.
+    else if (q.answer === "no" && minimum > 1) raise(minimum);
   }
   return floor === null ? null : Math.max(minimum, floor);
+}
+
+/** Use the same physical cards for the read, swap planner and recommendations. */
+function deckCards(deck: BracketInput<MtgAttrs>["deck"], format: FormatDef) {
+  const copies = new Map<string, number>();
+  const commanderIds = new Set<string>();
+  for (const zone of format.zones) {
+    if (!zone.countsTowardSize) continue;
+    for (const e of deck.zones[zone.id] ?? []) {
+      copies.set(e.cardId, (copies.get(e.cardId) ?? 0) + e.qty);
+      if (zone.isLeaderZone) commanderIds.add(e.cardId);
+    }
+  }
+  return { copies, commanderIds };
 }
 
 export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
@@ -602,16 +634,8 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
     };
   }
 
-  // The list: copies per card (every zone), the commander, the size.
-  const leaderZones = new Set(format.zones.filter((z) => z.isLeaderZone).map((z) => z.id));
-  const copies = new Map<string, number>();
-  const commanderIds = new Set<string>();
-  for (const [zoneId, entries] of Object.entries(deck.zones)) {
-    for (const e of entries) {
-      copies.set(e.cardId, (copies.get(e.cardId) ?? 0) + e.qty);
-      if (leaderZones.has(zoneId)) commanderIds.add(e.cardId);
-    }
-  }
+  // The list: copies per card (playing zones), the commander, the size.
+  const { copies, commanderIds } = deckCards(deck, format);
   let size = 0;
   let underZone = false;
   for (const zone of format.zones) {
@@ -689,6 +713,23 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
           : `Remove ${gcCount - allowance} of them to fit Bracket ${below.level}.`,
     });
   }
+  // This is a subset cap. A single removal can satisfy both constraints.
+  const fastMana = gameChangers.filter(({ card }) => isPermanentFastMana(card));
+  const fastCount = fastMana.reduce((sum, h) => sum + h.qty, 0);
+  if (fastCount > 0) {
+    const level = fastManaLevel(fastCount);
+    const below = levelOf(level - 1);
+    const allowance = below.permanentFastMana ?? 0;
+    const names = fastMana.map(({ card }) => card.name);
+    factors.push({
+      id: "permanent-fast-mana",
+      sentence: `Permanent Fast Mana includes ${joinAnd(names)}. Bracket ${below.level} allows ${allowance === 0 ? "none" : `up to ${numberWord(allowance)}`} among its Game Changers.`,
+      cards: fastMana.map(({ card }) => card.id),
+      source: BRACKET_SOURCES.gameChangers,
+      atLeast: level,
+      change: `Remove ${allowance === 0 ? joinAnd(names) : `${fastCount - allowance} of them`} to meet the Bracket ${below.level} fast mana limit.`,
+    });
+  }
   if (!checkFeed("gameChangers")) complete = false;
 
   // Mass land denial (Scryfall Tagger, split clear / edge by the overrides file).
@@ -720,40 +761,28 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
   }
   if (!checkFeed("landDenial")) complete = false;
 
-  // Extra turns (Scryfall Tagger): one is past Exhibition; chaining them is the call.
+  // One card can be copied or recurred. Several cards can be alternatives.
+  // Neither the number of cards nor whether the turns chain decides intent.
   const extraTurns = held.filter((h) => h.card.attrs.extra_turn === true);
   const turnCount = extraTurns.reduce((s, h) => s + h.qty, 0);
   if (turnCount > 0) {
-    const names = extraTurns.map((h) => h.card.name);
+    const ids = extraTurns.map((h) => h.card.id);
     factors.push({
       id: "extra-turns",
-      sentence: `${turnCount} extra-turn ${plural(turnCount, "card", "cards")}: ${joinAnd(names)}. ${bracketsVerb(
-        levelsWhere((l) => l.extraTurns === "none"),
-        "expects",
-        "expect",
-      )} none.`,
-      cards: extraTurns.map((h) => h.card.id),
+      sentence: `${turnCount} extra-turn ${plural(turnCount, "card", "cards")}: ${joinAnd(extraTurns.map((h) => h.card.name))}. One planned extra turn fits every bracket.`,
+      cards: ids,
       source: BRACKET_SOURCES.tagger,
-      atLeast: EXTRA_TURN_LEVEL,
-      change: `Remove ${joinAnd(names)} to fit Bracket ${EXTRA_TURN_LEVEL - 1}.`,
+      atLeast: 1,
+      change: null,
     });
-    if (turnCount >= 2) {
-      questions.push({
-        id: `extra-turns:${extraTurns
-          .map((h) => h.card.externalKey)
-          .sort()
-          .join("+")}`,
-        question: "Do these extra turns chain?",
-        because: `${bracketsVerb(
-          levelsWhere((l) => l.extraTurns === "few"),
-          "expects",
-          "expect",
-        )} only a few extra turns, never chained or looped.`,
-        cards: extraTurns.map((h) => h.card.id),
-        source: BRACKET_SOURCES.tagger,
-        raisesTo: CHAINED_TURNS_LEVEL,
-      });
-    }
+    questions.push({
+      id: extraTurnPlan(extraTurns.map((h) => h.card.externalKey)),
+      question: "Do you plan to take more than one extra turn in a game?",
+      because: `${bracketsPhrase(levelsWhere((l) => l.extraTurns === "one"))} expect at most one planned extra turn. Reusing a card counts, even on separate turns.`,
+      cards: ids,
+      source: BRACKET_SOURCES.tagger,
+      raisesTo: MULTIPLE_TURNS_LEVEL,
+    });
   }
   if (!checkFeed("extraTurns")) complete = false;
 
@@ -778,6 +807,7 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
       seen.add(combo.key);
       if (combo.cardPieces.length === 0 || !combo.cardPieces.every((id) => copies.has(id)))
         continue;
+      if (!combo.cardPieces.every((id) => cards.has(id))) continue;
       const read = readCombo(combo, cards, commanderIds);
       if (read.factor) factors.push(read.factor);
       if (read.question) questions.push(read.question);
@@ -802,9 +832,37 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
   factors.sort((a, b) => (b.atLeast ?? 0) - (a.atLeast ?? 0));
   const minimum = Math.max(1, ...factors.map((f) => f.atLeast ?? 1));
   const review: BracketQuestion[] = questions
-    .filter((q) => q.raisesTo > minimum)
+    .filter(
+      (q) =>
+        q.raisesTo > minimum ||
+        // A stronger finding can mask a planned combo when trying to reach a lower target.
+        ((q.id.startsWith("combo:plan-") || q.id.startsWith("extra-turns:plan-")) &&
+          (input.answers?.calls?.[q.id] !== undefined ||
+            q.raisesTo > (input.targetLevel ?? TOP_LEVEL))),
+    )
     .sort((a, b) => b.raisesTo - a.raisesTo)
     .map((q) => ({ ...q, answer: input.answers?.calls?.[q.id] ?? null }));
+  // Keep a confirmed plan editable, even when it puts the deck over
+  // target. The card-only minimum stays independent of the owner's answers.
+  for (const q of review) {
+    if (q.answer !== "yes") continue;
+    if (q.id.startsWith("extra-turns:plan-")) {
+      const evidence = factors.find((f) => f.id === "extra-turns")!;
+      evidence.atLeast = q.raisesTo;
+      evidence.sentence = "You plan to take multiple extra turns in a game.";
+      evidence.change = "Plan for at most one extra turn to play at a lower bracket.";
+    } else if (q.id.startsWith("combo:plan-")) {
+      factors.push({
+        id: q.id,
+        cards: q.cards,
+        combo: q.combo,
+        source: q.source,
+        sentence: `You plan to use this combo. ${q.because}`,
+        atLeast: q.raisesTo,
+        change: "Leave this combo out of your plan to play at a lower bracket.",
+      });
+    }
+  }
   const suggested = suggestedLevel(minimum, input.answers, review);
   const settled = suggested ?? minimum;
   const open = review.some(
@@ -846,8 +904,8 @@ export function assessBracket(input: BracketInput<MtgAttrs>): BracketRead {
  * take out, so core's planner never names a rule:
  * - Game Changers: the count less the target's allowance (Wizards' list,
  *   counted per copy as `assessBracket` counts it), of the Game Changers;
- * - mass land denial: every clear copy (Brackets 1 to 3 allow none);
- * - extra turns: every copy (a target of 1 allows none);
+ * - mass land denial: every clear copy (Brackets 1 to 4 allow none);
+ * - multiple extra turns: change the plan, with no mandatory cut;
  * - a combo: one piece that isn't your commander (the read counts a combo
  *   only while every piece is in the list), none to take when every piece is.
  * A commander is never in `from`. A Game Changer commander still counts
@@ -858,27 +916,20 @@ export function mtgBracketFixes(read: BracketRead, input: BracketInput<MtgAttrs>
   const target = input.targetLevel ?? null;
   const format = mtgFormat(input.deck.formatCode);
   if (target === null || !format || read.conflicts.length === 0) return [];
-  const leaderZones = new Set(format.zones.filter((z) => z.isLeaderZone).map((z) => z.id));
-  const copies = new Map<string, number>();
-  const commanderIds = new Set<string>();
-  for (const [zoneId, entries] of Object.entries(input.deck.zones)) {
-    for (const e of entries) {
-      copies.set(e.cardId, (copies.get(e.cardId) ?? 0) + e.qty);
-      if (leaderZones.has(zoneId)) commanderIds.add(e.cardId);
-    }
-  }
+  const { copies, commanderIds } = deckCards(input.deck, format);
   const held = (ids: readonly string[]) => ids.reduce((n, id) => n + (copies.get(id) ?? 0), 0);
   const factors = new Map(read.factors.map((f) => [f.id, f]));
   return read.conflicts.flatMap((id): BracketFix[] => {
     const factor = factors.get(id);
     if (!factor) return [];
     const from = factor.cards.filter((c) => !commanderIds.has(c));
-    if (id === "game-changers") {
-      const allowance = LEVELS.find((l) => l.level === target)?.gameChangers ?? null;
+    if (id === "game-changers" || id === "permanent-fast-mana") {
+      const cap = id === "game-changers" ? "gameChangers" : "permanentFastMana";
+      const allowance = LEVELS.find((l) => l.level === target)?.[cap] ?? null;
       const over = allowance === null ? 0 : held(factor.cards) - allowance;
       return over > 0 ? [{ factor: id, remove: over, from }] : [];
     }
-    if (id === "land-denial" || id === "extra-turns") {
+    if (id === "land-denial") {
       return [{ factor: id, remove: held(factor.cards), from }];
     }
     return factor.combo !== undefined ? [{ factor: id, remove: 1, from }] : [];
@@ -893,9 +944,9 @@ export function mtgBracketFixes(read: BracketRead, input: BracketInput<MtgAttrs>
  * Changers, the cards its list names for warping games, counted per copy as
  * `assessBracket` counts them. A count of them is the one way the cards
  * alone show a higher bracket without a card most tables avoid (mass land
- * denial) or a question only the player can answer (a combo's speed, a
- * chain of extra turns). One shows Bracket 3 and four show Bracket 4; a
- * target of 5 asks for those four too, since no list proves cEDH. A target
+ * denial) or a question only the player can answer (a combo or extra-turn plan).
+ * Total counts of one, four and seven reach Brackets 3, 4 and 5.
+ * The separate Permanent Fast Mana cap can raise the floor sooner. A target
  * no count shows exactly (Bracket 2, which allows none) or a floor already
  * at it takes nothing.
  */
@@ -904,13 +955,15 @@ export function mtgBracketToward(
   input: BracketInput<MtgAttrs>,
   target: number,
 ): BracketToward<MtgAttrs> | null {
-  const want = Math.min(target, gameChangerLevel(Number.POSITIVE_INFINITY));
-  if (want <= (read.suggested ?? read.minimum)) return null;
-  let need = 1;
-  while (gameChangerLevel(need) < want) need += 1;
-  if (gameChangerLevel(need) !== want) return null;
+  if (target <= (read.suggested ?? read.minimum)) return null;
+  const previousCap = LEVELS.find((l) => l.level === target - 1)?.gameChangers;
+  if (previousCap == null) return null;
+  const need = previousCap + 1;
+  if (gameChangerLevel(need) !== target) return null;
   let held = 0;
-  for (const entries of Object.values(input.deck.zones)) {
+  for (const zone of mtgFormat(input.deck.formatCode)?.zones ?? []) {
+    if (!zone.countsTowardSize) continue;
+    const entries = input.deck.zones[zone.id] ?? [];
     for (const e of entries) {
       if (input.cards.get(e.cardId)?.attrs.game_changer === true) held += e.qty;
     }
@@ -918,7 +971,9 @@ export function mtgBracketToward(
   return need > held
     ? {
         more: need - held,
-        counts: (card) => card.attrs.game_changer === true,
+        counts: (card) =>
+          card.attrs.game_changer === true &&
+          (!isPermanentFastMana(card) || fastManaLevel(1) <= target),
         one: "a Game Changer",
         many: "Game Changers",
       }
@@ -959,7 +1014,7 @@ const SOURCE_SHORT = {
 
 /** One rule the card fires — firm (the cards would prove it) or a question it would open (`call`). */
 interface Effect {
-  rule: "game-changers" | "land-denial" | "extra-turns" | "combo";
+  rule: "game-changers" | "permanent-fast-mana" | "land-denial" | "extra-turns" | "combo";
   level: number;
   call: boolean;
   source: string;
@@ -978,6 +1033,10 @@ function overTargetWords(e: Effect, target: number): string {
         ? `A Game Changer (${SOURCE_SHORT.gameChangers}). Your Bracket ${target} target allows none`
         : `A ${ordinal(e.nth ?? 1)} Game Changer (${SOURCE_SHORT.gameChangers}). Your Bracket ${target} target allows up to ${numberWord(allowance)}`;
     }
+    case "permanent-fast-mana": {
+      const cap = levelOf(target).permanentFastMana;
+      return `Permanent Fast Mana (${SOURCE_SHORT.gameChangers}). Your Bracket ${target} target allows ${cap ? `up to ${numberWord(cap)}` : "none"} among its Game Changers`;
+    }
     case "land-denial": {
       const where = bracketsPhrase(levelsWhere((l) => !l.landDenial));
       return e.call
@@ -985,25 +1044,13 @@ function overTargetWords(e: Effect, target: number): string {
         : `Mass land denial. Wizards expects none at ${where} (${SOURCE_SHORT.tagger})`;
     }
     case "extra-turns":
-      return e.level >= CHAINED_TURNS_LEVEL
-        ? `A ${ordinal(e.nth ?? 2)} extra-turn card. ${bracketsVerb(
-            levelsWhere((l) => l.extraTurns === "few"),
-            "avoids",
-            "avoid",
-          )} chaining extra turns (${SOURCE_SHORT.tagger})`
-        : `An extra-turn card. ${bracketsVerb(
-            levelsWhere((l) => l.extraTurns === "none"),
-            "expects",
-            "expect",
-          )} none (${SOURCE_SHORT.tagger})`;
+      return `${e.nth === 1 ? "An" : `A ${ordinal(e.nth ?? 2)}`} extra-turn card. ${bracketsPhrase(levelsWhere((l) => l.extraTurns === "one"))} expect at most one planned extra turn (${SOURCE_SHORT.tagger})`;
     case "combo":
+      if (e.twoCard)
+        return `Completes a two-card combo. Planned combos of this kind start at Bracket ${TWO_CARD_LEVEL} (${SOURCE_SHORT.spellbook})`;
       if (e.call)
         return `Completes a combo that may make a deck Bracket ${e.level}, your call (${SOURCE_SHORT.spellbook})`;
-      return e.twoCard
-        ? `Completes a two-card combo. Wizards expects none at ${bracketsPhrase(
-            levelsWhere((l) => l.twoCardCombos === "none"),
-          )} (${SOURCE_SHORT.spellbook})`
-        : `Completes a combo that alone makes a deck at least Bracket ${e.level} (${SOURCE_SHORT.spellbook})`;
+      return `Completes a combo that alone makes a deck at least Bracket ${e.level} (${SOURCE_SHORT.spellbook})`;
   }
 }
 
@@ -1015,12 +1062,12 @@ function raiseWords(e: Effect): string {
   switch (e.rule) {
     case "game-changers":
       return `${head}: ${(e.nth ?? 1) > 1 ? `a ${ordinal(e.nth!)}` : "a"} Game Changer (${SOURCE_SHORT.gameChangers})`;
+    case "permanent-fast-mana":
+      return `${head}: Permanent Fast Mana (${SOURCE_SHORT.gameChangers})`;
     case "land-denial":
       return `${head}: ${e.call ? "possible mass land denial, your call" : "mass land denial"} (${SOURCE_SHORT.tagger})`;
     case "extra-turns":
-      return e.level >= CHAINED_TURNS_LEVEL
-        ? `${head}: a ${ordinal(e.nth ?? 2)} extra-turn card, if these turns chain (${SOURCE_SHORT.tagger})`
-        : `${head}: an extra-turn card (${SOURCE_SHORT.tagger})`;
+      return `${head}: ${e.nth === 1 ? "an" : `a ${ordinal(e.nth ?? 2)}`} extra-turn card, ${e.call ? "if you plan" : "you plan"} to take multiple extra turns (${SOURCE_SHORT.tagger})`;
     case "combo":
       return `${head}: completes a ${e.twoCard ? "two-card combo" : "combo"}${e.call ? ", your call" : ""} (${SOURCE_SHORT.spellbook})`;
   }
@@ -1029,8 +1076,8 @@ function raiseWords(e: Effect): string {
 /**
  * What one more card would do to the read (Y6a): the rules it fires, each
  * through the same helpers `assessBracket` uses — a Game Changer counts
- * against the list's own (the allowance is per list), an extra-turn card
- * past the first opens "Do these extra turns chain?", a combo reads exactly
+ * against the total and any Permanent Fast Mana cap, a second extra-turn
+ * card prompts a warning about planning multiple turns, a combo reads exactly
  * as `readCombo` would read it in the list. A question the player already
  * answered (its stable id) counts as answered: no settles it, yes makes it
  * firm. With a target, every rule above it; with none, every rule above the
@@ -1041,15 +1088,7 @@ export function mtgBracketImpact(input: BracketImpactInput<MtgAttrs>): BracketCo
   const { deck, cards, card, read } = input;
   const format = mtgFormat(deck.formatCode);
   if (!format) return [];
-  const leaderZones = new Set(format.zones.filter((z) => z.isLeaderZone).map((z) => z.id));
-  const copies = new Map<string, number>();
-  const commanderIds = new Set<string>();
-  for (const [zoneId, entries] of Object.entries(deck.zones)) {
-    for (const e of entries) {
-      copies.set(e.cardId, (copies.get(e.cardId) ?? 0) + e.qty);
-      if (leaderZones.has(zoneId)) commanderIds.add(e.cardId);
-    }
-  }
+  const { copies, commanderIds } = deckCards(deck, format);
   if (copies.has(card.id)) return [];
   const held: { card: MtgCard; qty: number }[] = [];
   for (const [id, qty] of copies) {
@@ -1075,6 +1114,16 @@ export function mtgBracketImpact(input: BracketImpactInput<MtgAttrs>): BracketCo
       nth: n + 1,
     });
   }
+  if (isPermanentFastMana(card)) {
+    const n = held.reduce((s, h) => s + (isPermanentFastMana(h.card) ? h.qty : 0), 0);
+    effects.push({
+      rule: "permanent-fast-mana",
+      level: fastManaLevel(n + 1),
+      call: false,
+      source: BRACKET_SOURCES.gameChangers,
+      nth: n + 1,
+    });
+  }
   if (card.attrs.mld === "clear") {
     effects.push({
       rule: "land-denial",
@@ -1095,27 +1144,17 @@ export function mtgBracketImpact(input: BracketImpactInput<MtgAttrs>): BracketCo
   if (card.attrs.extra_turn === true) {
     const turns = held.filter((h) => h.card.attrs.extra_turn === true);
     const t = turns.reduce((s, h) => s + h.qty, 0);
-    effects.push({
-      rule: "extra-turns",
-      level: EXTRA_TURN_LEVEL,
-      call: false,
-      source: BRACKET_SOURCES.tagger,
-      nth: t + 1,
-    });
-    if (t >= 1) {
-      const id = `extra-turns:${[...turns.map((h) => h.card.externalKey), card.externalKey]
-        .sort()
-        .join("+")}`;
-      const a = asked(id);
-      if (a)
-        effects.push({
-          rule: "extra-turns",
-          level: CHAINED_TURNS_LEVEL,
-          call: a.call,
-          source: BRACKET_SOURCES.tagger,
-          nth: t + 1,
-        });
-    }
+    const a = asked(extraTurnPlan([...turns.map((h) => h.card.externalKey), card.externalKey]));
+    // One card fits all targets. A second is a conservative planning
+    // warning, unless the owner has already ruled out multiple turns.
+    if (a && (t > 0 || !a.call || input.targetLevel == null))
+      effects.push({
+        rule: "extra-turns",
+        level: MULTIPLE_TURNS_LEVEL,
+        call: a.call,
+        source: BRACKET_SOURCES.tagger,
+        nth: t + 1,
+      });
   }
   const withCard = new Map(cards).set(card.id, card);
   for (const combo of input.completes) {
@@ -1123,17 +1162,11 @@ export function mtgBracketImpact(input: BracketImpactInput<MtgAttrs>): BracketCo
     if (!combo.cardPieces.every((id) => id === card.id || copies.has(id))) continue;
     const r = readCombo(combo, withCard, commanderIds);
     if (r.factor?.atLeast) {
-      const others = combo.cardPieces.filter((id) => !commanderIds.has(id)).length;
       effects.push({
         rule: "combo",
         level: r.factor.atLeast,
         call: false,
         source: r.factor.source,
-        twoCard:
-          r.factor.atLeast === TWO_CARD_LEVEL &&
-          combo.templates.length === 0 &&
-          combo.relevant === true &&
-          others <= 2,
       });
     }
     if (r.question) {
@@ -1144,6 +1177,7 @@ export function mtgBracketImpact(input: BracketImpactInput<MtgAttrs>): BracketCo
           level: r.question.raisesTo,
           call: a.call,
           source: r.question.source,
+          twoCard: r.question.source === BRACKET_SOURCES.twoCard && combo.cardPieces.length <= 2,
         });
     }
   }
@@ -1190,6 +1224,13 @@ export function mtgShellNotes(skipped: Readonly<Record<string, number>>, target:
       } (${SOURCE_SHORT.gameChangers})`,
     );
   }
+  const fastMana = count("permanent-fast-mana");
+  if (fastMana > 0) {
+    const cap = levelOf(target).permanentFastMana;
+    notes.push(
+      `Skipped ${fastMana} Permanent Fast Mana ${plural(fastMana, "card", "cards")}. Your Bracket ${target} target allows ${cap ? `up to ${numberWord(cap)}` : "none"} among its Game Changers (${SOURCE_SHORT.gameChangers})`,
+    );
+  }
   const landDenial = count("land-denial");
   if (landDenial > 0) {
     notes.push(
@@ -1202,17 +1243,7 @@ export function mtgShellNotes(skipped: Readonly<Record<string, number>>, target:
   if (extraTurns > 0) {
     const cards = plural(extraTurns, "card", "cards");
     notes.push(
-      target < EXTRA_TURN_LEVEL
-        ? `Skipped ${extraTurns} extra-turn ${cards}. ${bracketsVerb(
-            levelsWhere((l) => l.extraTurns === "none"),
-            "expects",
-            "expect",
-          )} none (${SOURCE_SHORT.tagger})`
-        : `Skipped ${extraTurns} more extra-turn ${cards}. ${bracketsVerb(
-            levelsWhere((l) => l.extraTurns === "few"),
-            "avoids",
-            "avoid",
-          )} chaining extra turns (${SOURCE_SHORT.tagger})`,
+      `Skipped ${extraTurns} more extra-turn ${cards}. ${bracketsPhrase(levelsWhere((l) => l.extraTurns === "one"))} expect at most one planned extra turn (${SOURCE_SHORT.tagger})`,
     );
   }
   const combos = count("combo");
@@ -1228,8 +1259,7 @@ export function mtgShellNotes(skipped: Readonly<Record<string, number>>, target:
  * Autofill's notes on building up to the target (AUTOFILL-REACH, the
  * owner's call of 2026-11-17): how many Game Changers it brought in so the
  * cards show the target (`mtgBracketToward`'s count: one shows Bracket 3,
- * four show Bracket 4, and a target of 5 takes those four, the most a list
- * of cards can show), and how many the shell is still short where it had no
+ * four show Bracket 4, and seven show Bracket 5), and how many the shell is still short where it had no
  * more to bring in: the candidates held none, a per-card budget left none,
  * or the kept cards left no pick to replace. Counts, never card names (the
  * notes' rule), and every line names its source (D0).
@@ -1261,7 +1291,6 @@ export function mtgReachNotes(
   }>,
   target: number,
 ): string[] {
-  const shows = Math.min(target, gameChangerLevel(Number.POSITIVE_INFINITY));
   const owned = reach.fromCollection === true;
   const notes: string[] = [];
   if (reach.added > 0) {
@@ -1269,9 +1298,7 @@ export function mtgReachNotes(
       owned ? " from your collection" : ""
     }`;
     notes.push(
-      shows === target
-        ? `Added ${cards} to show your Bracket ${target} target (${SOURCE_SHORT.gameChangers})`
-        : `Added ${cards} to show Bracket ${shows}, the most a list of cards can show (${SOURCE_SHORT.gameChangers})`,
+      `Added ${cards} toward your Bracket ${target} target (${SOURCE_SHORT.gameChangers})`,
     );
   }
   if (reach.short > 0) {
@@ -1288,7 +1315,7 @@ export function mtgReachNotes(
         ? ""
         : ` under ${limits.join(" and ")}`;
     notes.push(
-      `Still ${cards} short of Bracket ${shows}. Autofill had no more to bring in${limit} (${SOURCE_SHORT.gameChangers})`,
+      `Still ${cards} short of Bracket ${target}. Autofill had no more to bring in${limit} (${SOURCE_SHORT.gameChangers})`,
     );
   }
   return notes;
@@ -1342,9 +1369,7 @@ export function mtgComboBadge(
       ? { level: 1, callLevel: null, words: "Couldn't check how this combo is rated", source }
       : null;
   }
-  // Wizards' two-card rule, as readCombo applies it: at most two cards besides your commander.
-  const others = combo.cardPieces.filter((id) => !commanderIds.has(id)).length;
-  const twoCard = combo.relevant === true && combo.templates.length === 0 && others <= 2;
+  const twoCard = r.question?.source === BRACKET_SOURCES.twoCard;
   const usesCommander = combo.cardPieces.some((id) => commanderIds.has(id));
   const head = twoCard
     ? usesCommander
@@ -1353,7 +1378,9 @@ export function mtgComboBadge(
     : "This combo";
   const words =
     callLevel === null
-      ? `${head} alone makes a deck at least Bracket ${level}`
+      ? r.question?.id.startsWith("combo:plan-") && answer === "yes"
+        ? `Planning to use this combo puts the deck at Bracket ${level} or higher`
+        : `${head} alone makes a deck at least Bracket ${level}`
       : level <= 1
         ? `${head} could make a deck Bracket ${callLevel}, your call`
         : `${head} alone makes a deck Bracket ${level} or ${callLevel}, your call`;
@@ -1362,7 +1389,7 @@ export function mtgComboBadge(
 
 // --- The guide (BRACKETS-PAGE): the read said for strangers --------------------------
 
-/** The level a reason must get past: the top of the pair a list with nothing flagged reads (Core). */
+/** The level a reason must get past: the top of the pair a list with nothing flagged reads (Battlecruiser). */
 const PAST_UNFLAGGED = MTG_UNFLAGGED.top.level;
 
 /** The guide's reasons, in the order its precon spread names them when their counts tie. */
@@ -1375,19 +1402,19 @@ const REASONS = {
 } as const;
 
 /**
- * What puts a read past Core — `mtgBrackets.guide.reasons` (the guide's
+ * What puts a read past Battlecruiser — `mtgBrackets.guide.reasons` (the guide's
  * precon spread): each kind of evidence the read found above the unflagged
  * pair, once, in REASONS' order. A two-card combo is the one whose top rule
- * is Wizards' (`BRACKET_SOURCES.twoCard`); a combo past Core for any other
+ * is Wizards' (`BRACKET_SOURCES.twoCard`); a combo past Battlecruiser for any other
  * rule was rated by Commander Spellbook. Extra turns alone never get past
- * Core today (chaining them is a question), so that reason only speaks if
+ * Battlecruiser without an answer, so that reason only speaks if
  * a reviewed ruleset ever moves them.
  */
 export function mtgBracketReasons(read: BracketRead): string[] {
   const found = new Set<string>();
   for (const f of read.factors) {
     if (f.atLeast === null || f.atLeast <= PAST_UNFLAGGED) continue;
-    if (f.id === "game-changers") found.add(REASONS.gameChangers);
+    if (f.id === "game-changers" || f.id === "permanent-fast-mana") found.add(REASONS.gameChangers);
     else if (f.id === "land-denial") found.add(REASONS.landDenial);
     else if (f.id === "extra-turns") found.add(REASONS.extraTurns);
     else if (f.combo !== undefined) {

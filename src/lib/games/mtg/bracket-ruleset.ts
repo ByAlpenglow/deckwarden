@@ -1,100 +1,77 @@
 /**
- * Magic's bracket ruleset (WAVE4 D4) — adapter data only, versioned.
+ * Reviewed against the December 14 Commander update and format page.
+ * https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
+ * These are default table expectations. Commander legality is separate
+ * and continues to come from each card's Commander status at ingest.
  *
- * Wizards' Commander Brackets as the read applies them: the five brackets,
- * what each allows, and how many turns Wizards expects a game to last. The
- * read (./brackets.ts) derives every allowance it quotes from this table, so
- * a rules change is a reviewed edit here, not in the engine.
- *
- * Read on 2026-10-02 against Wizards' pages (WAVE4 B):
- * - the format page's five bracket entries (magic.wizards.com/en/formats/commander#brackets),
- *   last edited 2025-11-05: the Oct 21 2025 update's turn expectations, tutor
- *   limits gone, precons no longer tied to Core;
- * - the deck-building barometers from the Feb 11 2025 introduction, unchanged
- *   since (the Apr 22 2025 update restated them): no Game Changers in
- *   Brackets 1–2 and up to three in 3; no mass land denial through 3; no
- *   extra-turn cards in 1, and in 2–3 only a few, never chained or looped; no
- *   intentional two-card infinite combos in 1–2, and none early in 3;
- * - the Game Changers list (53 cards), last changed 2026-02-09 (Farewell and
- *   Biorhythm added).
- *
- * `version` counts reviewed changes to what the read applies — the brackets,
- * their allowances, the turns. Answers record it (Y4b) and a bump flags them.
- * A Game Changers pin move alone doesn't bump it: the flags update themselves
- * nightly and no answer depends on the list. Y3a's version 1 was the pin
- * alone, which nothing ever answered against, so the first ruleset the read
- * applies stays 1.
- *
- * The pin: the nightly's ruleset watch (scripts/ruleset-watch.ts) fails when
- * Scryfall's Game Changers stop matching it. Moving it is a reviewed change:
- * read Wizards' announcement, then update asOf, count and md5 together (the
- * watch prints Scryfall's count and md5). Keep `gameChangers`' path and shape
- * — the watch reads exactly that.
+ * Bump version when the guidance changes so saved answers get a review
+ * prompt. Review game-changers.ts with the count and digest on each update.
  */
-
-/** none = not one card · few = a few, never chained or looped · any = no limit. */
-export type ExtraTurnRule = "none" | "few" | "any";
-/** none = no intentional two-card infinite combos · late = none early in the game · any = no limit. */
-export type TwoCardComboRule = "none" | "late" | "any";
+export type ExtraTurnRule = "one" | "any";
+export type TwoCardComboRule = "none" | "any";
 
 export interface BracketLevel {
   level: number;
   name: string;
-  /** How many Game Changers it allows; null = no limit. */
   gameChangers: number | null;
-  /** Whether it allows mass land denial. */
+  /** A subset of the total allowance. */
+  permanentFastMana: number | null;
   landDenial: boolean;
   extraTurns: ExtraTurnRule;
   twoCardCombos: TwoCardComboRule;
-  /** The turns Wizards expects a game to last before anyone wins or loses; null = any turn. */
+  /** Approximate turns of setup before a loss. No minimum game length is enforced. */
   turns: number | null;
 }
 
 export const BRACKET_RULESET = {
-  version: 1,
-  /** The bracket text as reviewed: the format page's five entries, last edited 2025-11-05. */
-  asOf: "2025-11-05",
+  version: 2,
+  asOf: "2026-12-14",
   levels: [
     {
       level: 1,
       name: "Exhibition",
       gameChangers: 0,
+      permanentFastMana: 0,
       landDenial: false,
-      extraTurns: "none",
+      extraTurns: "one",
       twoCardCombos: "none",
       turns: 9,
     },
     {
       level: 2,
-      name: "Core",
+      name: "Battlecruiser",
       gameChangers: 0,
+      permanentFastMana: 0,
       landDenial: false,
-      extraTurns: "few",
+      extraTurns: "one",
       twoCardCombos: "none",
       turns: 8,
     },
     {
       level: 3,
-      name: "Upgraded",
+      name: "Clash",
       gameChangers: 3,
+      permanentFastMana: 0,
       landDenial: false,
-      extraTurns: "few",
-      twoCardCombos: "late",
-      turns: 6,
+      extraTurns: "one",
+      twoCardCombos: "none",
+      turns: 7,
     },
     {
       level: 4,
-      name: "Optimized",
-      gameChangers: null,
-      landDenial: true,
+      name: "High-Power",
+      gameChangers: 6,
+      permanentFastMana: 3,
+      landDenial: false,
       extraTurns: "any",
       twoCardCombos: "any",
-      turns: 4,
+      turns: 5,
     },
     {
       level: 5,
-      name: "cEDH",
+      name: "Unlimited",
       gameChangers: null,
+      permanentFastMana: null,
       landDenial: true,
       extraTurns: "any",
       twoCardCombos: "any",
@@ -102,13 +79,11 @@ export const BRACKET_RULESET = {
     },
   ] as const satisfies readonly BracketLevel[],
   gameChangers: {
-    /** The revision of Wizards' Game Changers list this pin was reviewed against (Farewell and Biorhythm added). */
-    asOf: "2026-02-09",
-    count: 53,
-    /** gameChangerDigest() over the oracle ids Scryfall flags `game_changer` — measured 2026-10-01. */
-    md5: "38ff92800a67529ee6b9fa81f4203033",
+    asOf: "2026-12-14",
+    count: 59,
+    /** gameChangerDigest over the 59 Oracle IDs verified in Scryfall's December 16 bulk. */
+    md5: "9536d57135677ee7843e04145c3c185a",
   },
-  /** Where the sheet links (Y4a). */
   sources: {
     brackets: "https://magic.wizards.com/en/formats/commander#brackets",
     gameChangers: "https://magic.wizards.com/en/formats/commander#gamechangers",

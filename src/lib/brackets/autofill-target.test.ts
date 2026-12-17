@@ -98,11 +98,11 @@ describe("autofillTargetNote — under the choice, only when Add would move the 
 
   it("a target where there was none: set, in the level's own words, and where a target shows", () => {
     expect(autofillTargetNote(brackets, null, 2, true)).toBe(
-      "Adding these cards sets this deck's target to Bracket 2 (Core). A target shows on your share page, in link previews and where the deck is listed.",
+      "Adding these cards sets this deck's target to Bracket 2 (Battlecruiser). A target shows on your share page, in link previews and where the deck is listed.",
     );
     // A private deck's preview is the generic image: the note leaves link previews out.
     expect(autofillTargetNote(brackets, null, 2, false)).toBe(
-      "Adding these cards sets this deck's target to Bracket 2 (Core). A target shows on your share page and where the deck is listed.",
+      "Adding these cards sets this deck's target to Bracket 2 (Battlecruiser). A target shows on your share page and where the deck is listed.",
     );
   });
 
@@ -119,7 +119,7 @@ describe("autofillTargetNote — under the choice, only when Add would move the 
 describe("autofillTargetToast — the toast's second line when Add moved the target", () => {
   it("TARGET-CHANGES' titles, then what the Undo leaves", () => {
     expect(autofillTargetToast(brackets, null, 3)).toBe(
-      "Target set: Bracket 3 (Upgraded). Undo takes the cards back, not the target.",
+      "Target set: Bracket 3 (Clash). Undo takes the cards back, not the target.",
     );
     expect(autofillTargetToast(brackets, 2, 4)).toBe(
       "Target changed from Bracket 2 to Bracket 4. Undo takes the cards back, not the target.",
@@ -139,9 +139,9 @@ describe("autofillAfter — step 0's rows", () => {
   it("no target: what the cards show, and nothing about a target", () => {
     expect(after({ target: null, changers: 6 }).words).toEqual({
       kind: "open",
-      head: "With these added, the cards show at least Bracket 4 (Optimized).",
+      head: "With these added, the cards show at least Bracket 4 (High-Power).",
       notes: [],
-      status: "With these added, the cards show at least Bracket 4 (Optimized).",
+      status: "With these added, the cards show at least Bracket 4 (High-Power).",
     });
     expect(after({ target: null }).words).toMatchObject({
       kind: "open",
@@ -152,7 +152,7 @@ describe("autofillAfter — step 0's rows", () => {
   it("targets 1 and 2, a list nothing flags: nothing goes past the target, which is named and never said to be shown", () => {
     for (const [target, level] of [
       [1, "Bracket 1 (Exhibition)"],
-      [2, "Bracket 2 (Core)"],
+      [2, "Bracket 2 (Battlecruiser)"],
     ] as const) {
       const { words, line } = after({ target });
       expect(words).toEqual({
@@ -162,18 +162,16 @@ describe("autofillAfter — step 0's rows", () => {
         status: `With these added, nothing in the list goes past ${level}.`,
       });
       // The deck pane's own line for the same list.
-      expect(line).toBe(`Your target: Bracket ${target} · nothing here goes past Core`);
+      expect(line).toBe(`Your target: Bracket ${target} · nothing here goes past Battlecruiser`);
     }
   });
 
-  it("target 2 with the one extra-turn card it allows: the cards show 2, and that is the target", () => {
+  it("a single extra-turn card leaves intent open instead of setting a floor", () => {
     const { words, line } = after({ target: 2, extra: [turn] });
-    expect(words).toMatchObject({
-      kind: "reached",
-      head: "With these added, the cards show at least Bracket 2 (Core). That's your target.",
-      notes: [],
-    });
-    expect(line).toBe("Your target: Bracket 2 · the cards say at least 2");
+    expect(words).toMatchObject({ kind: "line", line });
+    expect(line).toBe(
+      "Your target: Bracket 2 · the cards say 1 to 2 or 4, planning multiple extra turns is your call",
+    );
   });
 
   it("target 3 with Game Changers: reached", () => {
@@ -181,7 +179,7 @@ describe("autofillAfter — step 0's rows", () => {
       const { words, line } = after({ target: 3, changers });
       expect(words).toMatchObject({
         kind: "reached",
-        head: "With these added, the cards show at least Bracket 3 (Upgraded). That's your target.",
+        head: "With these added, the cards show at least Bracket 3 (Clash). That's your target.",
       });
       expect(line).toBe("Your target: Bracket 3 · the cards say at least 3");
     }
@@ -190,17 +188,17 @@ describe("autofillAfter — step 0's rows", () => {
   it("target 4: four Game Changers reach it; three stop at 3, where Autofill ran out of them, with the door named", () => {
     expect(after({ target: 4, changers: 4 }).words).toMatchObject({
       kind: "reached",
-      head: "With these added, the cards show at least Bracket 4 (Optimized). That's your target.",
+      head: "With these added, the cards show at least Bracket 4 (High-Power). That's your target.",
     });
     const short = after({ target: 4, changers: 3 });
     expect(short.words).toEqual({
       kind: "below",
-      head: "With these added, the cards show at least Bracket 3 (Upgraded).",
+      head: "With these added, the cards show at least Bracket 3 (Clash).",
       notes: [
         "Autofill had no more Game Changers to bring in.",
         "Once these are in, Why? offers Upgrade toward Bracket 4.",
       ],
-      status: "With these added, the cards show at least Bracket 3 (Upgraded).",
+      status: "With these added, the cards show at least Bracket 3 (Clash).",
     });
     expect(short.line).toBe("Your target: Bracket 4 · the cards say at least 3");
     // Without the editor's door (a game that can't swap Suggestions in), that sentence alone.
@@ -221,26 +219,27 @@ describe("autofillAfter — step 0's rows", () => {
     });
   });
 
-  it("target 5: never claimed from cards. At 4 the rest is How it plays; short of 4, Autofill ran out", () => {
-    const top = after({ target: 5, changers: 9 });
-    expect(top.words).toEqual({
-      kind: "below",
-      head: "With these added, the cards show at least Bracket 4 (Optimized).",
-      notes: [
-        "Cards can only show a floor. Once these are in, Why? has How it plays, where you can say the deck plays at Bracket 5 (cEDH).",
-      ],
-      status: "With these added, the cards show at least Bracket 4 (Optimized).",
-    });
-    expect(top.line).toBe("Your target: Bracket 5 · the cards say at least 4");
+  it("target 5 is reachable by total count even without answering the cEDH question", () => {
+    for (const changers of [7, 9, 12]) {
+      const top = after({ target: 5, changers });
+      expect(top.words).toEqual({
+        kind: "reached",
+        head: "With these added, the cards show at least Bracket 5 (Unlimited). That's your target.",
+        status:
+          "With these added, the cards show at least Bracket 5 (Unlimited). That's your target.",
+        notes: [],
+      });
+      expect(top.line).toBe("Your target: Bracket 5 · the cards say at least 5");
+    }
     expect(after({ target: 5, changers: 3 }).words).toMatchObject({
       kind: "below",
-      head: "With these added, the cards show at least Bracket 3 (Upgraded).",
+      head: "With these added, the cards show at least Bracket 3 (Clash).",
       notes: [
         "Autofill had no more Game Changers to bring in.",
         "Once these are in, Why? offers Upgrade toward Bracket 5.",
       ],
     });
-    for (const changers of [0, 1, 4, 12]) {
+    for (const changers of [0, 1, 4, 6]) {
       const { words } = after({ target: 5, changers });
       expect(words.kind).toBe("below");
       if (words.kind === "below") expect(words.head).not.toContain("Bracket 5");
@@ -263,10 +262,19 @@ describe("autofillAfter — what the corpus could not hold", () => {
   });
 
   it("two findings above the choice: both, and the count agrees", () => {
-    const { words } = after({ target: 1, changers: 1, extra: [turn] });
+    const { words } = after({
+      target: 1,
+      changers: 1,
+      extra: [
+        card({
+          name: "Armageddon",
+          attrs: { type_line: "Sorcery", oracle_text: "", mld: "clear" },
+        }),
+      ],
+    });
     expect(words.kind).toBe("above");
     if (words.kind !== "above") return;
-    expect(words.above.map((f) => f.id)).toEqual(["game-changers", "extra-turns"]);
+    expect(words.above.map((f) => f.id)).toEqual(["land-denial", "game-changers"]);
     expect(words.status).toBe("With these added, 2 things put the deck above Bracket 1.");
   });
 
@@ -308,10 +316,10 @@ describe("autofillAfter — what the corpus could not hold", () => {
   it("a call that is the player's: the deck's own line says it, and no verdict is given at any target or at none", () => {
     // Three Game Changers and a card the read asks about: at least 3, a call to 4.
     for (const [target, line] of [
-      [null, "Bracket 3 or 4 · one card is your call"],
-      [3, "Your target: Bracket 3 · the cards say 3 or 4, one card is your call"],
-      [4, "Your target: Bracket 4 · the cards say 3 or 4, one card is your call"],
-      [5, "Your target: Bracket 5 · the cards say 3 or 4, one card is your call"],
+      [null, "Bracket 3 or 5 · one card is your call"],
+      [3, "Your target: Bracket 3 · the cards say 3 or 5, one card is your call"],
+      [4, "Your target: Bracket 4 · the cards say 3 or 5, one card is your call"],
+      [5, "Your target: Bracket 5 · the cards say 3 or 5, one card is your call"],
     ] as const) {
       const got = after({ target, changers: 3, extra: [edge] });
       expect(got.read.status).toBe("review");
@@ -326,7 +334,7 @@ describe("autofillAfter — what the corpus could not hold", () => {
     const core = after({ target: 2, extra: [edge] });
     expect(core.words).toMatchObject({
       kind: "line",
-      line: "Your target: Bracket 2 · the cards say 1 to 2 or 4, one card is your call",
+      line: "Your target: Bracket 2 · the cards say 1 to 2 or 5, one card is your call",
     });
     // Answered, the call is no longer open: no settles it, yes makes it firm.
     const call = `land-denial:${edge.externalKey}`;
@@ -339,18 +347,18 @@ describe("autofillAfter — what the corpus could not hold", () => {
       }).words,
     ).toMatchObject({
       kind: "reached",
-      head: "With these added, the cards and your answers say Bracket 3 (Upgraded). That's your target.",
+      head: "With these added, the cards and your answers say Bracket 3 (Clash). That's your target.",
     });
     expect(
       after({
-        target: 4,
+        target: 5,
         changers: 3,
         extra: [edge],
         answers: { rulesetVersion: 1, calls: { [call]: "yes" } },
       }).words,
     ).toMatchObject({
       kind: "reached",
-      head: "With these added, the cards and your answers say Bracket 4 (Optimized). That's your target.",
+      head: "With these added, the cards and your answers say Bracket 5 (Unlimited). That's your target.",
     });
   });
 
@@ -358,11 +366,11 @@ describe("autofillAfter — what the corpus could not hold", () => {
     const answers: BracketAnswers = { rulesetVersion: 1, play: { fast: "yes" } };
     expect(after({ target: 4, changers: 3, answers }).words).toMatchObject({
       kind: "reached",
-      head: "With these added, the cards and your answers say Bracket 4 (Optimized). That's your target.",
+      head: "With these added, the cards and your answers say Bracket 4 (High-Power). That's your target.",
     });
     expect(after({ target: null, answers }).words).toMatchObject({
       kind: "open",
-      head: "With these added, the cards and your answers say Bracket 4 (Optimized).",
+      head: "With these added, the cards and your answers say Bracket 4 (High-Power).",
     });
   });
 
@@ -373,20 +381,20 @@ describe("autofillAfter — what the corpus could not hold", () => {
     expect(over.read.conflicts).toEqual([]);
     expect(over.words).toEqual({
       kind: "over",
-      head: "With these added, the cards and your answers say Bracket 5 (cEDH).",
+      head: "With these added, the cards and your answers say Bracket 5 (Unlimited).",
       notes: [],
-      status: "With these added, the cards and your answers say Bracket 5 (cEDH).",
+      status: "With these added, the cards and your answers say Bracket 5 (Unlimited).",
     });
     expect(over.line).toBe("Your target: Bracket 3 · the cards and your answers say 5");
     // On a list nothing flags, under a target of 2, the same: the answers lead.
     expect(after({ target: 2, answers: cedh }).words).toMatchObject({
       kind: "over",
-      head: "With these added, the cards and your answers say Bracket 5 (cEDH).",
+      head: "With these added, the cards and your answers say Bracket 5 (Unlimited).",
     });
     // At the level the answers say, it is the target: Bracket 5 from the answers, never from cards.
     expect(after({ target: 5, changers: 4, answers: cedh }).words).toMatchObject({
       kind: "reached",
-      head: "With these added, the cards and your answers say Bracket 5 (cEDH). That's your target.",
+      head: "With these added, the cards and your answers say Bracket 5 (Unlimited). That's your target.",
     });
   });
 });

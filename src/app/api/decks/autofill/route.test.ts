@@ -295,15 +295,22 @@ describe("POST /api/decks/autofill — goals (Y6b)", () => {
     );
   });
 
-  it("the lock tier: off at 3 and below, on at 4 — and a target of 4 or 5 changes no pick", async () => {
+  it("the lock tier: off at 3 and below, on at 4 and 5 with separate Game Changer and land denial limits", async () => {
     const plain = await post(BASE);
     const at3 = await post({ ...BASE, goals: { v: 1, targetLevel: 3 } });
     expect(at3.body.picks.some((p) => p.tier === "locked")).toBe(false);
     expect(flaggedIn(at3.body.picks, "game_changer")).toBeLessThanOrEqual(3);
     for (const targetLevel of [4, 5]) {
       const { body } = await post({ ...BASE, goals: { v: 1, targetLevel } });
-      expect(body.picks).toEqual(plain.body.picks);
-      expect(body.notes).toEqual([]);
+      expect(body.picks.find((p) => p.cardId === staple.id)?.tier).toBe("locked");
+      if (targetLevel === 4) {
+        expect(flaggedIn(body.picks, "game_changer")).toBeLessThanOrEqual(6);
+        expect(flaggedIn(body.picks, "mld")).toBe(0);
+        expect(body.notes.some((n: string) => n.includes("mass land denial"))).toBe(true);
+      } else {
+        expect(body.picks).toEqual(plain.body.picks);
+        expect(body.notes).toEqual([]);
+      }
     }
   });
 
@@ -564,7 +571,7 @@ describe("POST /api/decks/autofill — only cards I own (AUTOFILL-OWNED)", () =>
       );
       expect(body.notes).toEqual([
         "Basic lands are added as needed and aren't checked against your collection.",
-        "Added 3 Game Changers from your collection to show your Bracket 4 target (Wizards' list)",
+        "Added 3 Game Changers from your collection toward your Bracket 4 target (Wizards' list)",
       ]);
     } finally {
       for (const c of mineChangers) every.delete(c.id);
@@ -776,7 +783,7 @@ describe("POST /api/decks/autofill — a deck total (AUTOFILL-TOTAL)", () => {
       // The plan sampled some of the spells and the build-up brought the rest.
       const brought = free.body.picks.filter((p) => p.tier === "reach").length;
       expect(brought).toBeGreaterThan(0);
-      const built = `Added ${brought} Game Changer${brought === 1 ? "" : "s"} to show your Bracket 4 target (Wizards' list)`;
+      const built = `Added ${brought} Game Changer${brought === 1 ? "" : "s"} toward your Bracket 4 target (Wizards' list)`;
       expect(free.body.notes).toEqual([built]);
 
       // Roomy enough for all four ($1 + 4 × $50 + 95 × $1 = $296): the

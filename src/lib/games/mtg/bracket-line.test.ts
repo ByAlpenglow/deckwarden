@@ -146,15 +146,15 @@ const lineOf = (spec: Spec, combos?: CompleteCombo[] | null, over?: ReadOptions)
 
 describe("D5's line table, word for word", () => {
   it("nothing flagged", () => {
-    expect(lineOf(list([]))).toBe("Bracket 1 to 2 · nothing here goes past Core");
+    expect(lineOf(list([]))).toBe("Bracket 1 to 2 · nothing here goes past Battlecruiser");
   });
 
   it("a minimum of 3", () => {
-    expect(lineOf(list([rhystic]))).toBe("At least Bracket 3 (Upgraded)");
+    expect(lineOf(list([rhystic]))).toBe("At least Bracket 3 (Clash)");
   });
 
   it("a minimum of 4", () => {
-    expect(lineOf(list([rhystic, rift, tithe, breach]))).toBe("At least Bracket 4 (Optimized)");
+    expect(lineOf(list([rhystic, rift, tithe, breach]))).toBe("At least Bracket 4 (High-Power)");
   });
 
   it("your call pending — a combo Commander Spellbook rates 3 or 4", () => {
@@ -172,7 +172,7 @@ describe("D5's line table, word for word", () => {
       answers: { rulesetVersion: BRACKET_RULESET.version, calls: { "combo:2552-3263": "yes" } },
     });
     expect(r).toMatchObject({ status: "read", suggested: 4 });
-    expect(line(spec, r)).toBe("Bracket 4 (Optimized) · from the cards and your answers");
+    expect(line(spec, r)).toBe("Bracket 4 (High-Power) · from the cards and your answers");
   });
 
   it("draft — what the card data proves so far, with core's progress phrase", () => {
@@ -207,10 +207,12 @@ describe("Y4b — the target beside the read, and answers with a call still open
     expect(line(spec, read(spec), 4)).toBe("Your target: Bracket 4 · the cards say at least 3");
     const plain = list([]);
     expect(line(plain, read(plain), 2)).toBe(
-      "Your target: Bracket 2 · nothing here goes past Core",
+      "Your target: Bracket 2 · nothing here goes past Battlecruiser",
     );
     const one = list([timeWarp]);
-    expect(line(one, read(one), 1)).toBe("Your target: Bracket 1 · the cards say at least 2");
+    expect(line(one, read(one), 1)).toBe(
+      "Your target: Bracket 1 · the cards say 1 to 2 or 4, planning multiple extra turns is your call",
+    );
   });
 
   it("a call still open is still named, every outcome listed", () => {
@@ -220,7 +222,7 @@ describe("Y4b — the target beside the read, and answers with a call still open
     );
     const edge = list([liliana]);
     expect(line(edge, read(edge), 2)).toBe(
-      "Your target: Bracket 2 · the cards say 1 to 2 or 4, one card is your call",
+      "Your target: Bracket 2 · the cards say 1 to 2 or 5, one card is your call",
     );
   });
 
@@ -271,7 +273,7 @@ describe("Y4b — the target beside the read, and answers with a call still open
     const edge = list([liliana]);
     const quality = read(edge, [], { answers: { rulesetVersion: v, play: { quality: "yes" } } });
     expect(line(edge, quality)).toBe(
-      "Bracket 3 or 4 · from the cards and your answers, one card is your call",
+      "Bracket 3 or 5 · from the cards and your answers, one card is your call",
     );
   });
 
@@ -293,9 +295,11 @@ describe("Y5 — the same read said to the pod (the share page's voice)", () => 
     const spec = list([rhystic]);
     const r = read(spec);
     expect(line(spec, r, 2)).toBe("Your target: Bracket 2 · the cards say at least 3");
-    expect(line(spec, r, 2, "table")).toBe("Played as Bracket 2 (Core) · the cards say at least 3");
+    expect(line(spec, r, 2, "table")).toBe(
+      "Played as Bracket 2 (Battlecruiser) · the cards say at least 3",
+    );
     expect(line(spec, r, 4, "table")).toBe(
-      "Played as Bracket 4 (Optimized) · the cards say at least 3",
+      "Played as Bracket 4 (High-Power) · the cards say at least 3",
     );
   });
 
@@ -305,19 +309,24 @@ describe("Y5 — the same read said to the pod (the share page's voice)", () => 
       "Bracket 3 or 4 · one combo is the owner's call",
     );
     expect(line(spec, read(spec, [s1]), 2, "table")).toBe(
-      "Played as Bracket 2 (Core) · the cards say 3 or 4, one combo is the owner's call",
+      "Played as Bracket 2 (Battlecruiser) · the cards say 3 or 4, one combo is the owner's call",
     );
     const yes = read(spec, [s1], { answers: { rulesetVersion: v, calls: { "combo:s1": "yes" } } });
     expect(line(spec, yes, null, "table")).toBe(
-      "Bracket 4 (Optimized) · from the cards and the owner's answers",
+      "Bracket 4 (High-Power) · from the cards and the owner's answers",
     );
     expect(line(spec, yes, 3, "table")).toBe(
-      "Played as Bracket 3 (Upgraded) · the cards and the owner's answers say 4",
+      "Played as Bracket 3 (Clash) · the cards and the owner's answers say 4",
     );
   });
 
   it("with no target or answers the two voices say the same words (D5's table)", () => {
-    for (const spec of [list([]), list([rhystic]), list([timeWarp]), list([dockside])]) {
+    for (const spec of [
+      list([]),
+      list([rhystic]),
+      list([rhystic, rift, tithe, breach]),
+      list([dockside]),
+    ]) {
       const r = read(spec);
       expect(line(spec, r, null, "table")).toBe(line(spec, r));
     }
@@ -348,14 +357,16 @@ describe("Y5 — At the table's rows", () => {
 });
 
 describe("the lines D5 leaves out", () => {
-  it("a minimum of 2 · one extra-turn card", () => {
-    expect(lineOf(list([timeWarp]))).toBe("At least Bracket 2 (Core)");
+  it("one extra-turn card can be reused", () => {
+    expect(lineOf(list([timeWarp]))).toBe(
+      "Bracket 1 to 2 or 4 · planning multiple extra turns is your call",
+    );
   });
 
   it("a minimum of 2 — a combo Commander Spellbook rates 2", () => {
     const spec = list([pieceA, pieceB, pieceC]);
     const c = combo("c", [pieceA, pieceB, pieceC], { tag: "C", relevant: false });
-    expect(lineOf(spec, [c])).toBe("At least Bracket 2 (Core)");
+    expect(lineOf(spec, [c])).toBe("At least Bracket 2 (Battlecruiser)");
   });
 
   it("a read that couldn't check everything leads with its floor and names the gap", () => {
@@ -364,11 +375,11 @@ describe("the lines D5 leaves out", () => {
       feeds: { ...FRESH.feeds, extraTurns: { state: "stale", asOf: "2026-09-01T00:00:00.000Z" } },
     };
     expect(lineOf(list([rhystic]), [], { freshness: stale })).toBe(
-      "At least Bracket 3 (Upgraded) · Couldn't check extra turns",
+      "At least Bracket 3 (Clash) · Couldn't check extra turns",
     );
   });
 
-  it("with nothing flagged it claims nothing — 'nothing here goes past Core' needs every check", () => {
+  it("with nothing flagged it claims nothing — 'nothing here goes past Battlecruiser' needs every check", () => {
     const r = read(list([]), null);
     expect(r.status).toBe("unavailable");
     expect(line(list([]), r)).toBe("Bracket read incomplete · Couldn't check combos");
@@ -385,7 +396,7 @@ describe("the lines D5 leaves out", () => {
     };
     const spec = list([timeWarp]);
     expect(lineOf(spec, [], { freshness: gaps })).toBe(
-      "At least Bracket 2 (Core) · Couldn't check Game Changers and mass land denial",
+      "Bracket read incomplete · Couldn't check Game Changers and mass land denial",
     );
 
     const missing = list([]);
@@ -412,14 +423,14 @@ describe("the lines D5 leaves out", () => {
 });
 
 describe("the shapes of a pending call", () => {
-  it("edge land denial with nothing else flagged: the unflagged pair, or 4", () => {
-    expect(lineOf(list([liliana]))).toBe("Bracket 1 to 2 or 4 · one card is your call");
-    expect(lineOf(list([liliana, magus]))).toBe("Bracket 1 to 2 or 4 · two cards are your call");
+  it("edge land denial with nothing else flagged: the unflagged pair, or 5", () => {
+    expect(lineOf(list([liliana]))).toBe("Bracket 1 to 2 or 5 · one card is your call");
+    expect(lineOf(list([liliana, magus]))).toBe("Bracket 1 to 2 or 5 · two cards are your call");
   });
 
-  it("two extra-turn cards: chaining is the call", () => {
+  it("two extra-turn cards: multiple planned turns are the call", () => {
     expect(lineOf(list([timeWarp, temporal]))).toBe(
-      "Bracket 2 or 4 · chaining extra turns is your call",
+      "Bracket 1 to 2 or 4 · planning multiple extra turns is your call",
     );
   });
 
@@ -427,7 +438,7 @@ describe("the shapes of a pending call", () => {
     const spec = list([liliana, pieceA, pieceB, pieceC]);
     const o = combo("o", [pieceA, pieceB, pieceC], { tag: "O", relevant: false });
     // O: firm 2, "or 3"; Liliana: a yes means 4.
-    expect(lineOf(spec, [o])).toBe("Bracket 2, 3 or 4 · one combo and one card are your call");
+    expect(lineOf(spec, [o])).toBe("Bracket 2, 3 or 5 · one combo and one card are your call");
   });
 
   it("the unflagged pair splits when 2 is an outcome itself", () => {
@@ -455,12 +466,18 @@ describe("LATER row 151 — the bands a filter reads (the /precons bracket filte
   });
 
   it("a band per level the line names: the unflagged pair as one, every other level on its own", () => {
-    expect(both(list([]))).toEqual(["Bracket 1 to 2 · nothing here goes past Core", [ONE_TO_TWO]]);
-    // Nothing past Core is proven: the same band.
-    expect(both(list([timeWarp]))).toEqual(["At least Bracket 2 (Core)", [ONE_TO_TWO]]);
-    expect(both(list([rhystic]))).toEqual(["At least Bracket 3 (Upgraded)", [band(3)]]);
+    expect(both(list([]))).toEqual([
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser",
+      [ONE_TO_TWO],
+    ]);
+    // Nothing past Battlecruiser is proven: the same band.
+    expect(both(list([timeWarp]))).toEqual([
+      "Bracket 1 to 2 or 4 · planning multiple extra turns is your call",
+      [ONE_TO_TWO, band(4)],
+    ]);
+    expect(both(list([rhystic]))).toEqual(["At least Bracket 3 (Clash)", [band(3)]]);
     expect(both(list([rhystic, rift, tithe, breach]))).toEqual([
-      "At least Bracket 4 (Optimized)",
+      "At least Bracket 4 (High-Power)",
       [band(4)],
     ]);
   });
@@ -470,17 +487,17 @@ describe("LATER row 151 — the bands a filter reads (the /precons bracket filte
     const s = combo("s", [pieceA, pieceB, pieceC], { tag: "S", relevant: false });
     expect(both(abc, [s])).toEqual(["Bracket 3 or 4 · one combo is your call", [band(3), band(4)]]);
     expect(both(list([liliana]))).toEqual([
-      "Bracket 1 to 2 or 4 · one card is your call",
-      [ONE_TO_TWO, band(4)],
+      "Bracket 1 to 2 or 5 · one card is your call",
+      [ONE_TO_TWO, band(5)],
     ]);
     expect(both(list([timeWarp, temporal]))).toEqual([
-      "Bracket 2 or 4 · chaining extra turns is your call",
+      "Bracket 1 to 2 or 4 · planning multiple extra turns is your call",
       [ONE_TO_TWO, band(4)],
     ]);
     const o = combo("o", [pieceA, pieceB, pieceC], { tag: "O", relevant: false });
     expect(both(list([liliana, pieceA, pieceB, pieceC]), [o])).toEqual([
-      "Bracket 2, 3 or 4 · one combo and one card are your call",
-      [ONE_TO_TWO, band(3), band(4)],
+      "Bracket 2, 3 or 5 · one combo and one card are your call",
+      [ONE_TO_TWO, band(3), band(5)],
     ]);
     const tpl = combo("t", [pieceA, pieceB, pieceC], {
       tag: "C",
@@ -491,7 +508,7 @@ describe("LATER row 151 — the bands a filter reads (the /precons bracket filte
     // Answered: the settled level alone.
     const v = BRACKET_RULESET.version;
     expect(both(abc, [s], { answers: { rulesetVersion: v, calls: { "combo:s": "yes" } } })).toEqual(
-      ["Bracket 4 (Optimized) · from the cards and your answers", [band(4)]],
+      ["Bracket 4 (High-Power) · from the cards and your answers", [band(4)]],
     );
     expect(
       both(abc, [s], { answers: { rulesetVersion: v, calls: { "combo:s": "no" } } })[1],
@@ -507,7 +524,7 @@ describe("LATER row 151 — the bands a filter reads (the /precons bracket filte
       feeds: { ...FRESH.feeds, extraTurns: { state: "stale", asOf: "2026-09-01T00:00:00.000Z" } },
     };
     expect(both(list([rhystic]), [], { freshness: stale })).toEqual([
-      "At least Bracket 3 (Upgraded) · Couldn't check extra turns",
+      "At least Bracket 3 (Clash) · Couldn't check extra turns",
       [band(3)],
     ]);
   });
@@ -673,7 +690,7 @@ describe("copy guard (WAVE4 D0) — every line the adapter can say", () => {
   it("reads real lines: every status the read has", () => {
     const lines = everyLine();
     for (const expected of [
-      "nothing here goes past Core",
+      "nothing here goes past Battlecruiser",
       "At least Bracket 4",
       "your call",
       "from the cards and your answers",

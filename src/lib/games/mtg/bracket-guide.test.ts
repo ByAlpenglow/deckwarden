@@ -3,7 +3,7 @@
  * declares them (`mtgBrackets.guide`): each level's rows straight off the
  * reviewed table (and following it when the table changes), the Game
  * Changers' allowance and declaration, the note under the levels, the
- * read's own assumption lines, what puts a read past Core, the sheet's
+ * read's own assumption lines, what puts a read past Battlecruiser, the sheet's
  * guide link, and D0's copy guard over every word here.
  */
 import { describe, expect, it } from "vitest";
@@ -90,50 +90,55 @@ describe("the five levels, off the reviewed table", () => {
         1,
         {
           "Game Changers": "None",
+          "Permanent Fast Mana": "None",
           "Mass land denial": "None",
-          "Extra turns": "None",
-          "Two-card combos": "None",
-          "Games last": "At least 9 turns",
+          "Extra turns": "Plan for at most one",
+          "Two-card combos": "None planned",
+          "Setup before a loss": "About 9 turns",
         },
       ],
       [
         2,
         {
           "Game Changers": "None",
+          "Permanent Fast Mana": "None",
           "Mass land denial": "None",
-          "Extra turns": "A few, never chained or looped",
-          "Two-card combos": "None",
-          "Games last": "At least 8 turns",
+          "Extra turns": "Plan for at most one",
+          "Two-card combos": "None planned",
+          "Setup before a loss": "About 8 turns",
         },
       ],
       [
         3,
         {
           "Game Changers": "Up to three",
+          "Permanent Fast Mana": "None",
           "Mass land denial": "None",
-          "Extra turns": "A few, never chained or looped",
-          "Two-card combos": "None before turn 6",
-          "Games last": "At least 6 turns",
+          "Extra turns": "Plan for at most one",
+          "Two-card combos": "None planned",
+          "Setup before a loss": "About 7 turns",
         },
       ],
       [
         4,
         {
-          "Game Changers": "No limit",
-          "Mass land denial": "Allowed",
+          "Game Changers": "Up to six",
+          "Permanent Fast Mana": "Up to three",
+          "Mass land denial": "None",
           "Extra turns": "No limit",
           "Two-card combos": "No limit",
-          "Games last": "At least 4 turns",
+          "Setup before a loss": "About 5 turns",
         },
       ],
       [
         5,
         {
           "Game Changers": "No limit",
+          "Permanent Fast Mana": "No limit",
           "Mass land denial": "Allowed",
           "Extra turns": "No limit",
           "Two-card combos": "No limit",
-          "Games last": "Any number of turns",
+          "Setup before a loss": "No expectation",
         },
       ],
     ]);
@@ -143,42 +148,44 @@ describe("the five levels, off the reviewed table", () => {
     for (const l of MTG_BRACKET_GUIDE.levels) {
       expect(l.rows.map((r) => r.label)).toEqual([
         "Game Changers",
+        "Permanent Fast Mana",
         "Mass land denial",
         "Extra turns",
         "Two-card combos",
-        "Games last",
+        "Setup before a loss",
       ]);
     }
   });
 
   it("a reviewed change to the table moves the words with it", () => {
     const changed: BracketLevel[] = BRACKET_RULESET.levels.map((l) =>
-      l.level === 3 ? { ...l, gameChangers: 4, twoCardCombos: "any", turns: 7 } : { ...l },
+      l.level === 3
+        ? { ...l, gameChangers: 4, twoCardCombos: "any", turns: 8, permanentFastMana: 1 }
+        : { ...l },
     );
     const three = mtgGuideLevels(changed).find((l) => l.level === 3)!;
     expect(Object.fromEntries(three.rows.map((r) => [r.label, r.value]))).toMatchObject({
       "Game Changers": "Up to four",
       "Two-card combos": "No limit",
-      "Games last": "At least 7 turns",
+      "Setup before a loss": "About 8 turns",
+      "Permanent Fast Mana": "Up to one",
     });
     expect(mtgGameChangerAllowance(changed)).toBe(
-      "Brackets 1 and 2 allow none, Bracket 3 up to four, Brackets 4 and 5 any number.",
+      "Brackets 1 and 2 allow none, Bracket 3 up to four, Bracket 4 up to six, Bracket 5 any number.",
     );
     const late = mtgGuideLevels(
       BRACKET_RULESET.levels.map((l) => (l.level === 3 ? { ...l, turns: null } : { ...l })),
     ).find((l) => l.level === 3)!;
-    expect(late.rows.find((r) => r.label === "Two-card combos")?.value).toBe(
-      "None early in the game",
-    );
+    expect(late.rows.find((r) => r.label === "Two-card combos")?.value).toBe("None planned");
   });
 
   it("the note under them: what a list with none of those cards reads", () => {
     expect(MTG_BRACKET_GUIDE.levelsNote).toBe(
-      "With none of these cards, a list reads Bracket 1 to 2: Exhibition and Core then differ only by intent, which the cards can't show.",
+      "A list can fit Brackets 1 to 2. Exhibition puts theme first. Battlecruiser favors a focused plan that develops over several turns.",
     );
     // The line's own words for such a list.
     expect(mtgBrackets.line(read([]), { ...spec([]), progress: null })).toBe(
-      "Bracket 1 to 2 · nothing here goes past Core",
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser",
     );
     expect(MTG_BRACKET_GUIDE.rulesAsOf).toBe(BRACKET_RULESET.asOf);
   });
@@ -187,7 +194,7 @@ describe("the five levels, off the reviewed table", () => {
 describe("the Game Changers, as the guide declares them", () => {
   it("the allowance, grouped by what each level allows", () => {
     expect(MTG_BRACKET_GUIDE.list.allowance).toBe(
-      "Brackets 1 and 2 allow none, Bracket 3 up to three, Brackets 4 and 5 any number.",
+      "Brackets 1 and 2 allow none, Bracket 3 up to three, Bracket 4 up to six, Bracket 5 any number.",
     );
     // A single first level takes the singular verb.
     expect(
@@ -195,7 +202,7 @@ describe("the Game Changers, as the guide declares them", () => {
         BRACKET_RULESET.levels.map((l) => (l.level === 2 ? { ...l, gameChangers: 1 } : { ...l })),
       ),
     ).toBe(
-      "Bracket 1 allows none, Bracket 2 up to one, Bracket 3 up to three, Brackets 4 and 5 any number.",
+      "Bracket 1 allows none, Bracket 2 up to one, Bracket 3 up to three, Bracket 4 up to six, Bracket 5 any number.",
     );
   });
 
@@ -221,22 +228,29 @@ describe("the read's own assumption lines", () => {
   it("the same lines a read says at the same freshness, and without one", () => {
     expect(mtgBracketGuide.assumptions(FRESH)).toEqual(read([]).assumptions);
     expect(mtgBracketGuide.assumptions(FRESH).at(-1)).toBe(
-      "Game Changers: Wizards' list as of Oct 4, 2026.",
+      "Scryfall last checked Game Changers on Oct 4, 2026.",
     );
     expect(mtgBracketGuide.assumptions(null).at(-1)).toBe("Game Changers: Wizards' list.");
     expect(mtgBracketGuide.assumptions(null)).toHaveLength(7);
   });
 });
 
-describe("what puts a read past Core (the guide's precon reasons)", () => {
-  it("each kind of evidence above Core, once, in one order", () => {
+describe("what puts a read past Battlecruiser (the guide's precon reasons)", () => {
+  it("each kind of evidence above Battlecruiser, once, in one order", () => {
     expect(mtgBracketReasons(read([]))).toEqual([]);
     expect(mtgBracketReasons(read([rhystic]))).toEqual(["A Game Changer"]);
     expect(mtgBracketReasons(read([armageddon]))).toEqual(["Mass land denial"]);
     // Wizards' two-card rule (a relevant combo of two cards).
     const two = combo("1-2", [pieceA, pieceB], { relevant: true });
-    expect(mtgBracketReasons(read([pieceA, pieceB], [two]))).toEqual(["A two-card combo"]);
-    // Rated past Core by Commander Spellbook (a three-card "3 or 4").
+    expect(mtgBracketReasons(read([pieceA, pieceB], [two]))).toEqual([]);
+    const planned = assessBracket({
+      ...spec([pieceA, pieceB]),
+      combos: [two],
+      freshness: FRESH,
+      answers: { rulesetVersion: 2, calls: { "combo:plan-1-2": "yes" } },
+    });
+    expect(mtgBracketReasons(planned)).toEqual(["A two-card combo"]);
+    // Rated past Battlecruiser by Commander Spellbook (a three-card "3 or 4").
     const rated = combo("3-4-5", [pieceA, pieceB, pieceC], { tag: "S" });
     expect(mtgBracketReasons(read([pieceA, pieceB, pieceC], [rated]))).toEqual([
       "A combo Commander Spellbook rates Bracket 3 or higher",
@@ -246,14 +260,13 @@ describe("what puts a read past Core (the guide's precon reasons)", () => {
       mtgBracketReasons(read([armageddon, pieceA, pieceB, pieceC, rhystic], [two, rated])),
     ).toEqual([
       "A Game Changer",
-      "A two-card combo",
       "A combo Commander Spellbook rates Bracket 3 or higher",
       "Mass land denial",
     ]);
   });
 
-  it("nothing at Core or below is a reason: an extra-turn card, a combo rated 2", () => {
-    expect(read([timeWarp]).minimum).toBe(2);
+  it("nothing at Battlecruiser or below is a reason: an extra-turn card, a combo rated 2", () => {
+    expect(read([timeWarp]).minimum).toBe(1);
     expect(mtgBracketReasons(read([timeWarp]))).toEqual([]);
     const two = combo("6-7", [pieceA, pieceB], { tag: "C" });
     expect(read([pieceA, pieceB], [two]).minimum).toBe(2);

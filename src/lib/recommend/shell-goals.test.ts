@@ -102,51 +102,49 @@ describe("shellGoals — each card against the kept list and the picks so far", 
     }
   });
 
-  it("extra turns: none at 1; one at 2 and 3 — a kept one counts", () => {
-    expect(why(gate(1), turns[0])).toEqual([
-      "An extra-turn card. Bracket 1 expects none (Scryfall Tagger)",
-    ]);
-    for (const t of [2, 3]) {
+  it("one planned extra turn at 1 to 3 — a kept one counts", () => {
+    for (const t of [1, 2, 3]) {
       expect(why(gate(t), turns[0])).toEqual([]);
       expect(why(gate(t), turns[1], [turns[0]])).toEqual([
-        "A second extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+        "A second extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
       ]);
       expect(why(gate(t, [turns[0]]), turns[1])).toEqual([
-        "A second extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)",
+        "A second extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
       ]);
     }
   });
 
-  it("mass land denial at targets 1–3, clear or edge; nothing at 4", () => {
-    for (const t of [1, 2, 3]) {
+  it("mass land denial at targets 1 to 4, clear or edge, none at 5", () => {
+    for (const t of [1, 2, 3, 4]) {
       expect(why(gate(t), armageddon)).toEqual([
-        "Mass land denial. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+        "Mass land denial. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
       ]);
       expect(why(gate(t), liliana)).toEqual([
-        "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+        "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
       ]);
     }
-    expect(why(gate(4), armageddon)).toEqual([]);
+    expect(why(gate(5), armageddon)).toEqual([]);
     expect(why(gate(4), gcs[3], gcs.slice(0, 3))).toEqual([]);
   });
 
   it("two picks that complete a combo together: the second is caught, whichever comes first", () => {
     const g = gate(2);
     const line =
-      "Completes a two-card combo. Wizards expects none at Brackets 1 and 2 (Commander Spellbook)";
+      "Completes a two-card combo. Planned combos of this kind start at Bracket 4 (Commander Spellbook)";
     expect(why(g, pieceB)).toEqual([]);
     expect(why(g, pieceB, [pieceA])).toEqual([line]);
     expect(why(g, pieceA, [pieceB])).toEqual([line]);
     // A kept piece: the first pick completes it.
     expect(why(gate(2, [pieceA]), pieceB)).toEqual([line]);
-    // At a target of 3 a two-card combo fits.
-    expect(why(gate(3), pieceB, [pieceA])).toEqual([]);
+    // A planned pair still exceeds Bracket 3.
+    expect(why(gate(3), pieceB, [pieceA])).toEqual([line]);
+    expect(why(gate(4), pieceB, [pieceA])).toEqual([]);
   });
 
   it("answers count: an edge land-denial card answered no fits; a chain answered no admits that second card", () => {
     const calls = {
       [`land-denial:${liliana.externalKey}`]: "no",
-      [`extra-turns:${[turns[0], turns[1]]
+      [`extra-turns:plan-${[turns[0], turns[1]]
         .map((c) => c.externalKey)
         .sort()
         .join("+")}`]: "no",
@@ -213,8 +211,9 @@ describe("skippedByGoals — what a target kept out, by rule", () => {
       answers: null,
     });
     expect(skippedByGoals(capped, picks([gcPiece, pieceB]))).toEqual({ "game-changers": 1 });
-    // At a target of 3 a two-card combo fits: nothing skipped.
-    expect(skippedByGoals(gate(3), picks([pieceA, pieceB]))).toEqual({});
+    // Bracket 4 allows planned two-card combos.
+    expect(skippedByGoals(gate(3), picks([pieceA, pieceB]))).toEqual({ combo: 1 });
+    expect(skippedByGoals(gate(4), picks([pieceA, pieceB]))).toEqual({});
   });
 });
 
@@ -246,11 +245,11 @@ describe("shellGoals.missing — what the list still needs to show its target (A
     expect(missing.counts(commander.id)).toBe(false);
   });
 
-  it("a target of 3 takes one; 5 takes the four that show Bracket 4, the most a list of cards shows", () => {
+  it("a target of 3 takes one; 5 takes seven by total count", () => {
     expect(gate(3).missing!([])?.more).toBe(1);
     expect(gate(3).missing!(ids(gcs.slice(0, 1)))).toBeNull();
-    expect(gate(5).missing!([])?.more).toBe(4);
-    expect(gate(5).missing!(ids(gcs.slice(0, 4)))).toBeNull();
+    expect(gate(5).missing!([])?.more).toBe(7);
+    expect(gate(5).missing!(ids(gcs.slice(0, 4)))?.more).toBe(3);
   });
 
   it("targets 1 and 2 are never built up to: no count of cards shows them", () => {
@@ -260,11 +259,12 @@ describe("shellGoals.missing — what the list still needs to show its target (A
     }
   });
 
-  it("a floor already at the target by another road takes nothing: a kept two-card combo shows Bracket 3", () => {
-    // The combo's pieces are kept, so the read's floor is 3 with no Game Changer.
-    const g = gate(3, [pieceA, pieceB]);
+  it("a floor already at the target by another road takes nothing: a planned pair shows Bracket 4", () => {
+    const g = gate(4, [pieceA, pieceB], {
+      answers: { rulesetVersion: 2, calls: { "combo:plan-a-b": "yes" } },
+    });
     expect(g.missing!([])).toBeNull();
-    // At 4 the same list still takes its four.
+    // Before confirming the plan, the cards alone don't prove 4.
     expect(gate(4, [pieceA, pieceB]).missing!([])?.more).toBe(4);
   });
 

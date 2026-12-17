@@ -2,9 +2,8 @@
  * How fast a Commander list looks (BRACKET-SPEED, DECKCHECK-STUDY §2.2 and
  * §2.3): three facts anyone holding the list can check — fast mana, tutors,
  * the curve with the land count — shown beside the bracket read and never
- * part of it. The read (./brackets.ts) ignores tutors and fast mana by
- * design ("Tutors and fast mana don't change the read. Wizards dropped
- * tutor limits in October 2025."), and `assess` reads nothing here: these
+ * part of it. Wizards' Permanent Fast Mana list is a separate, exact
+ * subset of Game Changers. The broader role totals here
  * are what the sheet and "At the table" say so the pod can weigh it, and
  * what opens the owner's cEDH question when they look tuned.
  *
@@ -154,7 +153,7 @@ export function mtgSpeedRows(facts: MtgSpeedFacts): BracketSpeedRow[] {
       id: "fast-mana",
       label: "Fast mana",
       value: String(facts.fastMana),
-      meaning: "mana sources costing 1 or less",
+      meaning: "mana sources costing 1 or less, separate from the Permanent Fast Mana limit",
     },
     {
       id: "tutors",

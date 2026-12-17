@@ -633,7 +633,7 @@ describe("RecommendationsPanel — goals (Y6a)", () => {
     render(<RecommendationsPanel {...saved({ goals: goals2, onChangeGoals })} />);
     await flush();
     const line = document.querySelector('[data-slot="goals-line"]')!;
-    expect(line.textContent).toBe("Your goals: Bracket 2 (Core), ≤ $5 a card Change");
+    expect(line.textContent).toBe("Your goals: Bracket 2 (Battlecruiser), ≤ $5 a card Change");
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(onChangeGoals).toHaveBeenCalledTimes(1);
   });

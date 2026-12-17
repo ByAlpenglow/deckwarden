@@ -879,7 +879,7 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       await asked(1);
       pick("2");
       expect(note()?.textContent).toBe(
-        "Adding these cards sets this deck's target to Bracket 2 (Core). A target shows on your share page, in link previews and where the deck is listed.",
+        "Adding these cards sets this deck's target to Bracket 2 (Battlecruiser). A target shows on your share page, in link previews and where the deck is listed.",
       );
       pick("Not set");
       expect(note()).toBeNull();
@@ -903,7 +903,7 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       await asked(1);
       pick("4");
       expect(note()?.textContent).toBe(
-        "Adding these cards sets this deck's target to Bracket 4 (Optimized). A target shows on your share page and where the deck is listed.",
+        "Adding these cards sets this deck's target to Bracket 4 (High-Power). A target shows on your share page and where the deck is listed.",
       );
     });
   });
@@ -914,9 +914,9 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       render(sheet());
       const line = await verdict("open");
       expect(line.textContent).toBe(
-        "With these added, the cards show at least Bracket 4 (Optimized).",
+        "With these added, the cards show at least Bracket 4 (High-Power).",
       );
-      expect(status()).toBe("With these added, the cards show at least Bracket 4 (Optimized).");
+      expect(status()).toBe("With these added, the cards show at least Bracket 4 (High-Power).");
       expect(factsCalls()).toHaveLength(1);
       expect(idsOf(factsCalls()[0])).toEqual(
         [atraxa.id, wastes.id, ...changers.map((c) => c.id)].sort(),
@@ -931,7 +931,7 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       render(sheet({ goals: { v: 1, targetLevel: 3 } }));
       const line = await verdict("reached");
       expect(line.textContent).toBe(
-        "With these added, the cards show at least Bracket 3 (Upgraded). That's your target.",
+        "With these added, the cards show at least Bracket 3 (Clash). That's your target.",
       );
       expect(status()).toBe(line.textContent);
     });
@@ -941,7 +941,7 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       render(sheet({ goals: { v: 1, targetLevel: 2 } }));
       const line = await verdict("within");
       expect(line.textContent).toBe(
-        "With these added, nothing in the list goes past Bracket 2 (Core).",
+        "With these added, nothing in the list goes past Bracket 2 (Battlecruiser).",
       );
       expect(line.textContent).not.toContain("That's your target.");
     });
@@ -951,14 +951,14 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       const first = render(sheet({ goals: { v: 1, targetLevel: 4 }, upgradeDoor: true }));
       const line = await verdict("below");
       expect(line.querySelector("p")?.textContent).toBe(
-        "With these added, the cards show at least Bracket 3 (Upgraded).",
+        "With these added, the cards show at least Bracket 3 (Clash).",
       );
       expect(line.textContent).not.toContain("That's your target.");
       expect(line.textContent).toContain(
         "Autofill had no more Game Changers to bring in. Once these are in, Why? offers Upgrade toward Bracket 4.",
       );
       // The status says the verdict alone.
-      expect(status()).toBe("With these added, the cards show at least Bracket 3 (Upgraded).");
+      expect(status()).toBe("With these added, the cards show at least Bracket 3 (Clash).");
       first.unmount();
 
       render(sheet({ goals: { v: 1, targetLevel: 4 } }));
@@ -967,16 +967,14 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       expect(plain.textContent).not.toContain("Upgrade toward");
     });
 
-    it("at Bracket 5 the cards never reach it: the floor, and How it plays for the rest", async () => {
+    it("four ordinary Game Changers fall short of Bracket 5 by total count", async () => {
       shellAnswer = fullShell(4);
       render(sheet({ goals: { v: 1, targetLevel: 5 } }));
       const line = await verdict("below");
       expect(line.querySelector("p")?.textContent).toBe(
-        "With these added, the cards show at least Bracket 4 (Optimized).",
+        "With these added, the cards show at least Bracket 4 (High-Power).",
       );
-      expect(line.textContent).toContain(
-        "Cards can only show a floor. Once these are in, Why? has How it plays, where you can say the deck plays at Bracket 5 (cEDH).",
-      );
+      expect(line.textContent).toContain("Autofill had no more Game Changers to bring in.");
     });
 
     it("a pick moves the verdict with the shell: the same list read against the new choice", async () => {
@@ -1037,7 +1035,15 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
             ]
           : [];
       render(
-        sheet({ entries: [leaderEntry, pieceEntry], pinned, goals: { v: 1, targetLevel: 3 } }),
+        sheet({
+          entries: [leaderEntry, pieceEntry],
+          pinned,
+          goals: {
+            v: 1,
+            targetLevel: 3,
+            answers: { rulesetVersion: 2, calls: { "combo:plan-pin-1": "yes" } },
+          },
+        }),
       );
       expect(screen.getByRole("dialog", { name: "Build around this combo" })).toBeTruthy();
       expect(pressed()).toEqual(["3"]);
@@ -1046,13 +1052,13 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
         "With these added, these put the deck above Bracket 3:",
       );
       expect(line.querySelector("[data-after-conflict]")?.textContent).toContain(
-        "Two-card combo with your commander: Atraxa, Praetors' Voice + Zealous Conscripts.",
+        "You plan to use this combo. Atraxa, Praetors' Voice + Zealous Conscripts",
       );
       // At a choice the combo fits, it is what shows the level.
       pick("4");
       const fits = await verdict("reached");
       expect(fits.textContent).toBe(
-        "With these added, the cards show at least Bracket 4 (Optimized). That's your target.",
+        "With these added, the cards and your answers say Bracket 4 (High-Power). That's your target.",
       );
     });
 
@@ -1065,13 +1071,13 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       );
       const line = await verdict("over");
       expect(line.textContent).toBe(
-        "With these added, the cards and your answers say Bracket 5 (cEDH).",
+        "With these added, the cards and your answers say Bracket 5 (Unlimited).",
       );
       // At the level the answers say, it is the target.
       pick("5");
       const top = await verdict("reached");
       expect(top.textContent).toBe(
-        "With these added, the cards and your answers say Bracket 5 (cEDH). That's your target.",
+        "With these added, the cards and your answers say Bracket 5 (Unlimited). That's your target.",
       );
     });
 
@@ -1095,7 +1101,7 @@ describe("AutofillSheet — Your target (AUTOFILL-TARGET)", () => {
       );
       const line = await verdict("line");
       expect(line.textContent).toBe(
-        "With these added, the deck's bracket line says:Your target: Bracket 3 · the cards say 3 or 4, one card is your call",
+        "With these added, the deck's bracket line says:Your target: Bracket 3 · the cards say 3 or 5, one card is your call",
       );
       expect(line.textContent).not.toContain("That's your target.");
     });

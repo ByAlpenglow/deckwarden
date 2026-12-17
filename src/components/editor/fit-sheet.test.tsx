@@ -256,7 +256,7 @@ describe("FitSheet — the total and the asks", () => {
       expect(within(sheet).queryByText(flagged.name)).toBeNull();
       // The goals the alternatives keep to, read-only — the total is the sheet's own.
       expect(sheet.querySelector("[data-slot=goals-line]")?.textContent).toBe(
-        "Your goals: Bracket 3 (Upgraded), ≤ $5 a card",
+        "Your goals: Bracket 3 (Clash), ≤ $5 a card",
       );
     } finally {
       ROWS.set(PRICEY[0].id, ROWS.get(PRICEY[0].id)!.slice(1));

@@ -31,6 +31,7 @@ export interface BracketListCard {
   name: string;
   /** The default printing's `small` rendition; null = no embeddable image (the name in a box). */
   image: string | null;
+  category?: string;
 }
 
 /** The list's cards; empty when the game declares no guide list. */
@@ -48,6 +49,7 @@ export async function loadBracketListCards(
       name: cardIdentities.name,
       printingId: cardPrintings.id,
       imageOverride: cardPrintings.imageOverride,
+      externalKey: cardIdentities.externalKey,
     })
     .from(cardIdentities)
     .leftJoin(
@@ -66,6 +68,7 @@ export async function loadBracketListCards(
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    category: list.category?.(r.externalKey),
     image: r.printingId
       ? thumbnailUrl(
           embeddablePrintingImageUrl(

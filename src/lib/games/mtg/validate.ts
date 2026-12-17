@@ -94,7 +94,8 @@ export function legalityIssue(
 ): { code: "BANNED" | "NOT_LEGAL" | "NOT_RELEASED"; severity: "error" | "warning" } | null {
   let notLegal = false;
   for (const entry of card.legality) {
-    // MTG has no conditional bans today; skip conditions we don't interpret.
+    // Only unconditional rows apply to the main deck and command zone. Lutri's
+    // companion-only ban does not apply in either zone.
     if (entry.condition) continue;
     if (entry.status === "banned") return { code: "BANNED", severity: "error" };
     if (entry.status === "not_legal") notLegal = true;

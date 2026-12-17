@@ -142,9 +142,9 @@ describe("Y4b — the target and the answers, rendered", () => {
   it("with answers: settled, and with a call still open", () => {
     renderLine(spec(pieces), {
       combos: [scombo],
-      answers: { rulesetVersion: 1, calls: { "combo:2552-3263": "yes" } },
+      answers: { rulesetVersion: 2, calls: { "combo:2552-3263": "yes" } },
     });
-    expect(lineText()).toBe("Bracket 4 (Optimized) · from the cards and your answers Why?");
+    expect(lineText()).toBe("Bracket 4 (High-Power) · from the cards and your answers Why?");
   });
 
   it("answers from older rules ask for a second look before Why? — and still count", () => {
@@ -153,7 +153,7 @@ describe("Y4b — the target and the answers, rendered", () => {
       answers: { rulesetVersion: 0, calls: { "combo:2552-3263": "yes" } },
     });
     expect(lineText()).toBe(
-      "Bracket 4 (Optimized) · from the cards and your answers. Rules changed since you answered Why?",
+      "Bracket 4 (High-Power) · from the cards and your answers. Rules changed since you answered Why?",
     );
   });
 
@@ -168,9 +168,9 @@ describe("Y4b — the target and the answers, rendered", () => {
 
 describe("D5's line table, rendered", () => {
   it.each([
-    ["Nothing flagged", spec([]), "Bracket 1 to 2 · nothing here goes past Core Why?"],
-    ["A minimum of 3", spec([rhystic]), "At least Bracket 3 (Upgraded) Why?"],
-    ["A minimum of 4", spec([rhystic, ...gcs]), "At least Bracket 4 (Optimized) Why?"],
+    ["Nothing flagged", spec([]), "Bracket 1 to 2 · nothing here goes past Battlecruiser Why?"],
+    ["A minimum of 3", spec([rhystic]), "At least Bracket 3 (Clash) Why?"],
+    ["A minimum of 4", spec([rhystic, ...gcs]), "At least Bracket 4 (High-Power) Why?"],
   ])("%s", (_label, list, expected) => {
     renderLine(list);
     expect(lineText()).toBe(expected);
@@ -218,9 +218,11 @@ describe("D5's line table, rendered", () => {
 });
 
 describe("the two lines Y4a adds", () => {
-  it("a minimum of 2", () => {
+  it("a single extra-turn card asks about intent", () => {
     renderLine(spec([timeWarp]));
-    expect(lineText()).toBe("At least Bracket 2 (Core) Why?");
+    expect(lineText()).toBe(
+      "Bracket 1 to 2 or 4 · planning multiple extra turns is your call Why?",
+    );
   });
 
   it("a read that couldn't check everything: its floor, the gap, and Why? (Retry can't fix a stale feed)", () => {
@@ -244,7 +246,7 @@ describe("the two lines Y4a adds", () => {
         onRetry={() => {}}
       />,
     );
-    expect(lineText()).toBe("At least Bracket 3 (Upgraded) · Couldn't check extra turns Why?");
+    expect(lineText()).toBe("At least Bracket 3 (Clash) · Couldn't check extra turns Why?");
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
@@ -342,13 +344,13 @@ describe("the status slot (U3a, WAVE5 D4; the share page's too since U6)", () =>
       "Nothing flagged",
       spec([]),
       "Bracket 1 to 2",
-      "Bracket 1 to 2 · nothing here goes past Core Why?",
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser Why?",
     ],
     [
       "A minimum of 3",
       spec([rhystic]),
-      "At least Bracket 3 (Upgraded)",
-      "At least Bracket 3 (Upgraded) Why?",
+      "At least Bracket 3 (Clash)",
+      "At least Bracket 3 (Clash) Why?",
     ],
   ])(
     "%s: the words are unchanged; the bracket number reads foreground medium, the rest muted",
@@ -417,7 +419,7 @@ describe("the level rolls (ROLLING-NUMBERS)", () => {
     const four = spec([rhystic, ...gcs]);
     const { rerender } = renderLine(spec([rhystic]));
     expect(rolls()).toEqual([]);
-    expect(line().querySelector("span > span")!.innerHTML).toBe("At least Bracket 3 (Upgraded)");
+    expect(line().querySelector("span > span")!.innerHTML).toBe("At least Bracket 3 (Clash)");
     rerender(lineFor(four, { facts: "checking" }));
     expect(lineText()).toBe("Checking combos…");
     expect(rolls()).toEqual([]);
@@ -425,12 +427,12 @@ describe("the level rolls (ROLLING-NUMBERS)", () => {
     expect(rolls()).toEqual([{ columns: ["4<3"], dir: "up" }]);
     const lead = line().querySelector("span > span")!;
     expect(lead.className).toContain("font-medium");
-    expect(lead.textContent).toBe("At least Bracket 4 (Optimized)");
-    expect(lineText()).toBe("At least Bracket 4 (Optimized) Why?");
+    expect(lead.textContent).toBe("At least Bracket 4 (High-Power)");
+    expect(lineText()).toBe("At least Bracket 4 (High-Power) Why?");
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(lead.innerHTML).toBe("At least Bracket 4 (Optimized)");
+    expect(lead.innerHTML).toBe("At least Bracket 4 (High-Power)");
   });
 
   it("a target's change rolls the target; the read beside it stands", () => {

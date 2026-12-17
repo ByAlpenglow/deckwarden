@@ -341,7 +341,7 @@ describe("the words — the sheet's rows, the table's line, the nudge", () => {
         id: "fast-mana",
         label: "Fast mana",
         value: "12",
-        meaning: "mana sources costing 1 or less",
+        meaning: "mana sources costing 1 or less, separate from the Permanent Fast Mana limit",
       },
       {
         id: "tutors",
@@ -433,7 +433,7 @@ describe("the adapter's declaration", () => {
       freshness: null,
     });
     expect(read.assumptions).toContain(
-      "Tutors and fast mana don't change the read. Wizards dropped tutor limits in October 2025.",
+      "Only Game Changers in the Permanent Fast Mana category count toward its limit. Sol Ring is outside that list. There is no separate tutor limit.",
     );
   });
 });

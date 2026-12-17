@@ -113,7 +113,7 @@ describe("PrivateShareGate", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<PrivateShareGate publicId={PUBLIC_ID} />);
     expect(
-      await screen.findByText(/^Played as Bracket 2 \(Core\)/, undefined, {
+      await screen.findByText(/^Played as Bracket 2 \(Battlecruiser\)/, undefined, {
         timeout: GATE_CHAIN_MS,
       }),
     ).toBeTruthy();

@@ -290,7 +290,7 @@ describe("DeckEditor — Upgrade toward (BRACKET-UP)", () => {
     const why = await openWhy();
     const below = why.querySelector<HTMLElement>("[data-slot=bracket-below]")!;
     expect(below.textContent).toContain(
-      "Your target is Bracket 3 (Upgraded). Nothing in this list raises the bracket.",
+      "Your target is Bracket 3 (Clash). Nothing in this list raises the bracket.",
     );
     expect(recCalls()).toHaveLength(0);
     fireEvent.click(door(why)!);
@@ -320,7 +320,7 @@ describe("DeckEditor — Upgrade toward (BRACKET-UP)", () => {
         : null,
     );
     expect(sheet.querySelector("[data-slot=target-up-after] p")!.textContent).toBe(
-      "After these swaps, the cards show at least Bracket 3 (Upgraded). That's your target.",
+      "After these swaps, the cards show at least Bracket 3 (Clash). That's your target.",
     );
     expect(sheet.querySelector("[data-slot=target-up-cost]")?.textContent).toBe(
       "The cards coming in cost $30.50.",

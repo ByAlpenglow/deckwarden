@@ -450,13 +450,13 @@ describe("TargetUpSheet — the after-check", () => {
     const { sheet } = renderSheet();
     const line = await verdict("reached");
     expect(line.querySelector("p")?.textContent).toBe(
-      "After these swaps, the cards show at least Bracket 3 (Upgraded). That's your target.",
+      "After these swaps, the cards show at least Bracket 3 (Clash). That's your target.",
     );
     expect(line.querySelector('[data-after-finding="game-changers"]')?.textContent).toContain(
       "3 Game Changers: Changer One, Changer Three and Changer Two.",
     );
     expect(sheet.querySelector("[data-slot=target-up-status]")?.textContent).toBe(
-      "After these swaps, the cards show at least Bracket 3 (Upgraded). That's your target.",
+      "After these swaps, the cards show at least Bracket 3 (Clash). That's your target.",
     );
     // ONE facts GET, for the list after the swaps.
     expect(calls("/api/combos/complete?")).toHaveLength(1);
@@ -472,11 +472,11 @@ describe("TargetUpSheet — the after-check", () => {
     renderSheet({ goals: { v: 1, targetLevel: 4 } });
     const line = await verdict("below");
     expect(line.textContent).toContain(
-      "After these swaps, the cards show at least Bracket 3 (Upgraded).",
+      "After these swaps, the cards show at least Bracket 3 (Clash).",
     );
     expect(line.textContent).not.toContain("That's your target.");
     expect(line.textContent).toContain(
-      "Cards can only show a floor. If the deck plays at Bracket 4 (Optimized), say so under How it plays.",
+      "Cards can only show a floor. If the deck plays at Bracket 4 (High-Power), say so under How it plays.",
     );
   });
 
@@ -494,10 +494,10 @@ describe("TargetUpSheet — the after-check", () => {
     renderSheet({ goals: { v: 1, targetLevel: 5 } });
     const line = await verdict("below");
     expect(line.querySelector("p")?.textContent).toBe(
-      "After these swaps, the cards show at least Bracket 4 (Optimized).",
+      "After these swaps, the cards show at least Bracket 4 (High-Power).",
     );
     expect(line.textContent).toContain(
-      "Cards can only show a floor. If the deck plays at Bracket 5 (cEDH), say so under How it plays.",
+      "Cards can only show a floor. If the deck plays at Bracket 5 (Unlimited), say so under How it plays.",
     );
   });
 
@@ -516,7 +516,13 @@ describe("TargetUpSheet — the after-check", () => {
             },
           ]
         : [];
-    const { sheet } = renderSheet();
+    const { sheet } = renderSheet({
+      goals: {
+        v: 1,
+        targetLevel: 3,
+        answers: { rulesetVersion: 2, calls: { "combo:plan-pair": "yes" } },
+      },
+    });
     const line = await verdict("above");
     expect(line.querySelector("p")?.textContent).toBe(
       "After these swaps, these put the deck above Bracket 3:",
@@ -525,7 +531,7 @@ describe("TargetUpSheet — the after-check", () => {
       [...line.querySelectorAll<HTMLElement>("[data-after-conflict]")].map(
         (r) => r.dataset.afterConflict,
       ),
-    ).toEqual(["combo:pair"]);
+    ).toEqual(["combo:plan-pair"]);
     expect(sheet.querySelector("[data-slot=target-up-status]")?.textContent).toBe(
       "After these swaps, 1 thing puts the deck above Bracket 3.",
     );
@@ -610,11 +616,11 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     renderSheet();
     await ready();
     expect(power()?.textContent).toBe(
-      "A Game Changer comes first: Bracket 3 (Upgraded) needs one.",
+      "To reach Bracket 3 (Clash) by total count, add a Game Changer.",
     );
     expect(counted()).toEqual(["Changer One"]);
     expect(
-      within(row("Changer One")).getByText("Counts toward Bracket 3 (Upgraded) as a Game Changer."),
+      within(row("Changer One")).getByText("Counts toward Bracket 3 (Clash) as a Game Changer."),
     ).toBeTruthy();
   });
 
@@ -623,7 +629,7 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     renderSheet({ goals: { v: 1, targetLevel: 4, budget: { perCardUsd: 5 } } as DeckGoals });
     await ready();
     expect(power()?.textContent).toBe(
-      "Game Changers come first: Bracket 4 (Optimized) needs 4 more.",
+      "To reach Bracket 4 (High-Power) by total count, add 4 more Game Changers.",
     );
     expect(order()).toEqual([
       "Changer One",
@@ -638,7 +644,7 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     expect(selected("Changer One")).toBe("Fringe 60");
     const reached = await verdict("reached");
     expect(reached.textContent).toContain(
-      "After these swaps, the cards show at least Bracket 4 (Optimized). That's your target.",
+      "After these swaps, the cards show at least Bracket 4 (High-Power). That's your target.",
     );
   });
 
@@ -647,7 +653,7 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     renderSheet({ goals: { v: 1, targetLevel: 4, budget: { perCardUsd: 5 } } as DeckGoals });
     await ready();
     expect(power()?.textContent).toBe(
-      "Game Changers come first: Bracket 4 (Optimized) needs 4 more, and your Suggestions hold 2.",
+      "To reach Bracket 4 (High-Power) by total count, add 4 more Game Changers. Your Suggestions hold 2.",
     );
     expect(order().slice(0, 2)).toEqual(["Changer One", "Changer Two"]);
   });
@@ -657,7 +663,7 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     renderSheet({ goals: { v: 1, targetLevel: 4, budget: { perCardUsd: 5 } } as DeckGoals });
     await ready();
     expect(power()?.textContent).toBe(
-      "Bracket 4 (Optimized) needs 4 more Game Changers, and your Suggestions hold none.",
+      "To reach Bracket 4 (High-Power) by total count, add 4 more Game Changers. Your Suggestions hold none.",
     );
     expect(order()).toEqual(["Plain Three", "Gilded Grove"]);
     expect(counted()).toEqual([]);
@@ -669,6 +675,6 @@ describe("TargetUpSheet — power first (the cards the target needs lead)", () =
     await ready();
     expect(order()).toEqual(["Changer One", "Changer Cradle", "Plain Three"]);
     expect(counted()).toEqual(["Changer One"]);
-    expect(power()?.textContent).toContain("your Suggestions hold 1.");
+    expect(power()?.textContent).toContain("Your Suggestions hold 1.");
   });
 });

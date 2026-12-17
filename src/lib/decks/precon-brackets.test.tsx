@@ -78,11 +78,11 @@ const said = (b: PreconBracket | null) => b && { line: b.line, bands: b.bands };
 describe("preconBracket", () => {
   it("says each read in the share page's words, with the bands the filter reads", () => {
     expect(said(read(precon([])))).toEqual({
-      line: "Bracket 1 to 2 · nothing here goes past Core",
+      line: "Bracket 1 to 2 · nothing here goes past Battlecruiser",
       bands: [{ level: 1, label: "1 to 2" }],
     });
     expect(said(read(precon([rhystic])))).toEqual({
-      line: "At least Bracket 3 (Upgraded)",
+      line: "At least Bracket 3 (Clash)",
       bands: [{ level: 3, label: "3" }],
     });
     // A precon has no owner: the reader is the one who'd play it ("your call").
@@ -204,8 +204,8 @@ describe("preconSpread (BRACKETS-PAGE): every precon's read, counted for the gui
     })!;
     expect(spread.total).toBe(5);
     expect(spread.lines).toEqual([
-      { line: "Bracket 1 to 2 · nothing here goes past Core", count: 2 },
-      { line: "At least Bracket 3 (Upgraded)", count: 1 },
+      { line: "Bracket 1 to 2 · nothing here goes past Battlecruiser", count: 2 },
+      { line: "At least Bracket 3 (Clash)", count: 1 },
       { line: "Bracket 3 or 4 · one combo is your call", count: 1 },
       { line: "Bracket read needs a legal list · 1 banned card", count: 1 },
     ]);
@@ -224,12 +224,9 @@ describe("preconSpread (BRACKETS-PAGE): every precon's read, counted for the gui
         { specials: [] },
       ]),
     })!;
-    // Rhystic + the combo holds both; the banned list's Rhystic Study is no reason.
-    expect(spread.past).toBe(3);
-    expect(spread.reasons).toEqual([
-      { reason: "A Game Changer", count: 2 },
-      { reason: "A two-card combo", count: 2 },
-    ]);
+    // Pending intent cannot prove a floor. Only the two unblocked Rhystic lists count.
+    expect(spread.past).toBe(2);
+    expect(spread.reasons).toEqual([{ reason: "A Game Changer", count: 2 }]);
     // A three-card combo Spellbook rates "3 or 4" is firm at 3 (the 4 is the open question): its rating is the reason.
     const open = preconSpread({
       adapter: mtg,

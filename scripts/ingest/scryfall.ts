@@ -13,7 +13,7 @@
  *
  * Bracket data (Y3a, WAVE4 D3), sparse keys in attrs: `game_changer` from each
  * card object (the run fails if a mapped object lacks the boolean — null is
- * not false) with stats.game_changers = {count, md5}; `mld` / `extra_turn`
+ * not false) with stats.game_changers = {count, md5, category_mismatches}; `mld` / `extra_turn`
  * from Scryfall Tagger's oracle_tags bulk, read before staging and split by
  * data/mtg/tagger-overrides.json (an unknown oracle id there fails the run
  * before any card write). A Tagger read that fails keeps the stored flags and
@@ -50,6 +50,7 @@ import { createGunzip } from "node:zlib";
 import postgres from "postgres";
 
 import { GAME_ID } from "../../src/db/seed-data";
+import { REVIEWED_GAME_CHANGERS } from "../../src/lib/games/mtg/game-changers";
 import { assignLeaderSlugs } from "./assign-leader-slugs";
 import {
   readPreviousRoleStaleSince,
@@ -204,7 +205,7 @@ interface Stats {
     images_failed: number;
   };
   /** Y3a: the ruleset watch compares md5 with src/lib/games/mtg/bracket-ruleset.ts. */
-  game_changers: { count: number; md5: string } | null;
+  game_changers: { count: number; md5: string; category_mismatches: number } | null;
   /** DECK-TOKENS: the catalog streamed, and the cards whose `attrs.tokens` it resolved. */
   tokens: { printings: number; identities: number; linked_cards: number; links: number } | null;
   tagger: TaggerStats | null;
@@ -306,6 +307,7 @@ async function main() {
     const todayIso = new Date().toISOString().slice(0, 10);
     const seenOracle = new Set<string>();
     const gameChangers: string[] = [];
+    let categoryMismatches = 0;
     let gameChangerMissing = 0;
     let gameChangerMissingExample = "";
     const unreviewedNames: string[] = [];
@@ -364,7 +366,17 @@ async function main() {
       }
       if (!seenOracle.has(oid)) {
         seenOracle.add(oid);
-        if (card.game_changer === true) gameChangers.push(oid);
+        if (card.game_changer === true) {
+          gameChangers.push(oid);
+          // A recategorization can change the fast-mana limits without changing the ID set.
+          if (
+            !card.game_changer_category ||
+            REVIEWED_GAME_CHANGERS.get(oid) !== card.game_changer_category
+          ) {
+            categoryMismatches++;
+            console.warn("Game Changer category needs review", oid, card.game_changer_category);
+          }
+        }
         const flags = tagger.cards.get(oid);
         if (flags?.mld && isUnreviewedMld(overrides, oid)) unreviewedNames.push(card.name);
         ciBatch.push(mapIdentity(card, todayIso, flags));
@@ -396,7 +408,11 @@ async function main() {
         `tagger overrides: unknown oracle ids (not staged this run): ${unknownOverrides.join(", ")}`,
       );
     }
-    stats.game_changers = { count: gameChangers.length, md5: gameChangerDigest(gameChangers) };
+    stats.game_changers = {
+      count: gameChangers.length,
+      md5: gameChangerDigest(gameChangers),
+      category_mismatches: categoryMismatches,
+    };
     stats.tagger = {
       bulk_updated_at: tagRead.updatedAt,
       tag_ids: { mld: overrides.flags.mld.tag.id, extra_turn: overrides.flags.extra_turn.tag.id },

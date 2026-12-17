@@ -67,6 +67,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** When the list's flags were last read, and whether that is still fresh (the adapter's call). */
 function lastCheck(found: number, feed: FeedFreshness | null): string {
   const these = `these ${plural(found, "card", "cards")}`;
+  if (feed?.state === "unreviewed") {
+    return `Scryfall flagged ${these}. The list or its categories changed after our last review. Check the official list before choosing a bracket.`;
+  }
   if (feed?.asOf && (feed.state === "ok" || feed.state === "stale")) {
     const flagged = `Scryfall flagged ${these} at the last check, ${dateLabel(feed.asOf)}.`;
     return feed.state === "ok"
@@ -94,6 +97,13 @@ export default async function BracketsPage() {
     loadBracketListCards(adapter),
     loadPreconBracketFacts(adapter),
   ]);
+  const groups = new Map<string, typeof cards>();
+  for (const card of cards) {
+    const category = card.category ?? "Awaiting category review";
+    const group = groups.get(category) ?? [];
+    group.push(card);
+    groups.set(category, group);
+  }
   const spread = commander ? preconSpread({ adapter, format: commander, facts }) : null;
   const feed = facts.freshness?.feeds[guide.list.feed] ?? null;
   const first = brackets.levels[0];
@@ -108,10 +118,9 @@ export default async function BracketsPage() {
     <main id="main" className="max-w-browse mx-auto w-full flex-1 px-4 py-8" data-game="mtg">
       <h1 className="type-title">Commander brackets</h1>
       <p className="text-muted-foreground max-w-reading mt-1 text-sm text-pretty">
-        Brackets give a Commander table one vocabulary before the game starts: Wizards of the
-        Coast&apos;s levels, from {levelLabel(brackets, first.level)} to{" "}
-        {levelLabel(brackets, last.level)}. This page shows what each one allows and how Deckwarden
-        reads a deck against them.
+        Wizards of the Coast&apos;s five brackets run from {levelLabel(brackets, first.level)} to{" "}
+        {levelLabel(brackets, last.level)}. Use them as a starting point for your table. You can
+        agree on exceptions before you play.
       </p>
 
       <section aria-labelledby="brackets-levels" className="mt-10">
@@ -120,7 +129,8 @@ export default async function BracketsPage() {
         </h2>
         <p className="text-muted-foreground max-w-reading mt-1 text-sm">
           From <External href={brackets.links.rules.href}>{brackets.links.rules.label}</External> as
-          of {dateLabel(guide.rulesAsOf)}, the rules the read applies.
+          of {dateLabel(guide.rulesAsOf)}. The setup times are estimates. Unlimited includes cEDH
+          and other decks built without bracket limits.
         </p>
         <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {guide.levels.map((level) => (
@@ -148,6 +158,27 @@ export default async function BracketsPage() {
           ))}
         </ol>
         <p className="max-w-reading mt-4 text-sm">{guide.levelsNote}</p>
+        <p className="max-w-reading mt-2 text-sm">
+          In Brackets 1 to 3, planning a two-card combo counts even late in the game. Accidental
+          interactions and borrowed cards can create unexpected combos. A single extra-turn card can
+          also give you multiple turns if you plan to reuse it.
+        </p>
+        <h3 className="type-small mt-6">Commander legality</h3>
+        <p className="max-w-reading mt-2 text-sm">
+          The{" "}
+          <External href="https://magic.wizards.com/en/banned-restricted-list">
+            Commander ban list
+          </External>{" "}
+          applies in every bracket. The{" "}
+          <External href="https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026">
+            December 14, 2026 update
+          </External>{" "}
+          made Griselbrand and Sylvan Primordial legal again. Both are Game Changers.{" "}
+          <External href="https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-february-9-2026">
+            Lutri, the Spellchaser
+          </External>{" "}
+          is banned only as a companion.
+        </p>
       </section>
 
       <section aria-labelledby="brackets-list" className="mt-10">
@@ -155,39 +186,53 @@ export default async function BracketsPage() {
           {`The ${guide.list.label}`}
         </h2>
         <p className="max-w-reading mt-1 text-sm">{guide.list.allowance}</p>
+        <p className="max-w-reading mt-2 text-sm">
+          <External href="https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026">
+            Wizards groups Game Changers by category
+          </External>
+          . Permanent Fast Mana counts toward both its own limit and the total. Sol Ring counts
+          toward neither.
+        </p>
         <p className="text-muted-foreground max-w-reading mt-1 text-sm" data-slot="list-check">
           <External href={guide.list.href}>Wizards&apos; list</External> as of{" "}
           {dateLabel(guide.list.asOf)} named {plural(guide.list.count, "card", "cards")}.{" "}
           {lastCheck(cards.length, feed)}
         </p>
-        <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-x-2 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] sm:gap-3">
-          {cards.map((card) => (
-            <li key={card.id} data-slot="list-card">
-              <Link
-                href={`/cards/${card.id}`}
-                className="focus-visible:ring-accent-game block rounded-[4.75%/3.5%] outline-none focus-visible:ring-2"
-              >
-                {/* The caption names the link; an image-less card's box repeats
+        {[...groups].map(([category, members]) => (
+          <div key={category} className="mt-6">
+            <h3 className="type-small">
+              {category} ({members.length})
+            </h3>
+            <ul className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-x-2 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] sm:gap-3">
+              {members.map((card) => (
+                <li key={card.id} data-slot="list-card">
+                  <Link
+                    href={`/cards/${card.id}`}
+                    className="focus-visible:ring-accent-game block rounded-[4.75%/3.5%] outline-none focus-visible:ring-2"
+                  >
+                    {/* The caption names the link; an image-less card's box repeats
                     the name for the eye only. */}
-                <CardImage
-                  src={card.image}
-                  alt=""
-                  width={TILE_IMAGE.width}
-                  height={TILE_IMAGE.height}
-                  frame
-                  className="h-auto w-full"
-                  fallback={<span aria-hidden="true">{card.name}</span>}
-                />
-                <span
-                  data-slot="list-card-name"
-                  className="mt-1.5 line-clamp-2 text-xs font-medium"
-                >
-                  {card.name}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+                    <CardImage
+                      src={card.image}
+                      alt=""
+                      width={TILE_IMAGE.width}
+                      height={TILE_IMAGE.height}
+                      frame
+                      className="h-auto w-full"
+                      fallback={<span aria-hidden="true">{card.name}</span>}
+                    />
+                    <span
+                      data-slot="list-card-name"
+                      className="mt-1.5 line-clamp-2 text-xs font-medium"
+                    >
+                      {card.name}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section aria-labelledby="brackets-read" className="mt-10">
@@ -195,8 +240,8 @@ export default async function BracketsPage() {
           How Deckwarden reads a deck
         </h2>
         <p className="max-w-reading mt-1 text-sm">
-          It reads the card list against the rules above and names the lowest {brackets.noun} the
-          cards prove. It gives no score: what the cards can&apos;t show, it asks you.
+          Deckwarden estimates the lowest {brackets.noun} that fits your cards. It asks you about
+          your plans and uses Commander Spellbook ratings as estimates for other combos.
         </p>
         <div className="mt-6 grid gap-8 md:grid-cols-2">
           <div>
@@ -220,8 +265,8 @@ export default async function BracketsPage() {
             <p className="text-muted-foreground mt-2 text-sm">{BRACKET_COPY.howItPlaysLead}</p>
             {brackets.speed && (
               <p className="mt-2 text-sm">
-                The sheet also shows how fast a list looks (fast mana, tutors and the curve), and
-                those never change the {brackets.noun}.
+                The speed summary counts cheap mana sources, tutors and the curve. These estimates
+                are separate from the Game Changer limits.
               </p>
             )}
           </div>

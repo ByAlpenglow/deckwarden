@@ -513,7 +513,9 @@ async function main() {
     check(
       "no target: Rings of Brighthearth says what it would make the deck (the Basalt Monolith pair)",
       ringsImpact !== undefined &&
-        ringsImpact.why.startsWith("Would make this deck at least Bracket"),
+        ringsImpact.why.startsWith(
+          "Could make this deck Bracket 4: completes a two-card combo, your call",
+        ),
       rings?.conflicts,
     );
 

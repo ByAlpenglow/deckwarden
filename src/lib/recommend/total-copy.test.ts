@@ -55,9 +55,9 @@ describe("the toast after Add: what was saved besides the cards, and what Undo l
       "Deck total removed. Undo takes the cards back, not the total.",
     );
     const target = autofillTargetTitle(brackets, null, 3);
-    expect(target).toBe("Target set: Bracket 3 (Upgraded)");
+    expect(target).toBe("Target set: Bracket 3 (Clash)");
     expect(autofillSavedToast(target, null)).toBe(
-      "Target set: Bracket 3 (Upgraded). Undo takes the cards back, not the target.",
+      "Target set: Bracket 3 (Clash). Undo takes the cards back, not the target.",
     );
     // The same line the editor showed before the total existed, for every move of the target.
     for (const [from, to] of [
@@ -70,7 +70,7 @@ describe("the toast after Add: what was saved besides the cards, and what Undo l
       );
     }
     expect(autofillSavedToast(target, autofillTotalTitle(null, 100))).toBe(
-      "Target set: Bracket 3 (Upgraded). Deck total set: $100. Undo takes the cards back, not the target or the total.",
+      "Target set: Bracket 3 (Clash). Deck total set: $100. Undo takes the cards back, not the target or the total.",
     );
     expect(autofillSavedToast(null, null)).toBeNull();
     expect(autofillTargetTitle(brackets, 3, 3)).toBeNull();
@@ -104,7 +104,7 @@ describe("U9's marks over every line", () => {
     autofillTotalNote(null, 100)!,
     autofillTotalNote(150, 100)!,
     autofillTotalNote(150, null)!,
-    autofillSavedToast("Target set: Bracket 3 (Upgraded)", "Deck total set: $100")!,
+    autofillSavedToast("Target set: Bracket 3 (Clash)", "Deck total set: $100")!,
     autofillSavedToast(null, "Deck total removed")!,
     deckTotalLine(100, { usd: 131.2, unpriced: 3 }),
   ];

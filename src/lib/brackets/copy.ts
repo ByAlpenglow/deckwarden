@@ -366,22 +366,10 @@ export const BRACKET_COPY = {
   upTitle: (level: string) => `Upgrade toward ${level}`,
   upLead:
     "Brings in your Suggestions, each for the weakest card it can replace, at the same cost when there is one. Check the swaps you want.",
-  /**
-   * Power first: what the target needs, in the adapter's words for the cards
-   * that count ("a Game Changer", "Game Changers"): "Game Changers come
-   * first: Bracket 4 (Optimized) needs 4 more." When the Suggestions hold
-   * fewer, it says how many; when they hold none, that.
-   */
+  /** Total count is one way to reach a target. These are limits, never quotas. */
   upPowerFirst: (one: string, many: string, level: string, more: number, found: number) => {
-    const One = one.charAt(0).toUpperCase() + one.slice(1);
-    if (found === 0) {
-      return `${level} needs ${more === 1 ? one : `${more} more ${many}`}, and your Suggestions hold none.`;
-    }
-    const head =
-      more === 1
-        ? `${One} comes first: ${level} needs one`
-        : `${many} come first: ${level} needs ${more} more`;
-    return found >= more ? `${head}.` : `${head}, and your Suggestions hold ${found}.`;
+    const route = `To reach ${level} by total count, add ${more === 1 ? one : `${more} more ${many}`}`;
+    return found >= more ? `${route}.` : `${route}. Your Suggestions hold ${found || "none"}.`;
   },
   /** A lead row's line: "Counts toward Bracket 4 (Optimized) as a Game Changer." */
   upCounts: (level: string, one: string) => `Counts toward ${level} as ${one}.`,

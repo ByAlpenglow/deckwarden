@@ -416,7 +416,7 @@ describe("ComboRadarPanel — badges (Y6b)", () => {
     expect(badges()).toEqual([
       "This combo alone makes a deck at least Bracket 4 (Commander Spellbook)",
       "This combo alone makes a deck Bracket 3 or 4, your call (Commander Spellbook)",
-      "A two-card combo with your commander alone makes a deck at least Bracket 4 (Commander Spellbook)",
+      "A two-card combo with your commander could make a deck Bracket 4, your call (Commander Spellbook)",
     ]);
     // No target: nothing is "above" anything.
     expect(document.querySelector("[data-above-target]")).toBeNull();
@@ -439,7 +439,7 @@ describe("ComboRadarPanel — badges (Y6b)", () => {
     expect(badges()).toEqual([
       "This combo alone makes a deck at least Bracket 4 (Commander Spellbook) · above your target",
       "This combo alone makes a deck Bracket 3 or 4, your call (Commander Spellbook) · above your target",
-      "A two-card combo with your commander alone makes a deck at least Bracket 4 (Commander Spellbook) · above your target",
+      "A two-card combo with your commander could make a deck Bracket 4, your call (Commander Spellbook) · above your target",
     ]);
     expect(document.querySelectorAll("[data-above-target]")).toHaveLength(3);
   });

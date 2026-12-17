@@ -239,14 +239,14 @@ afterEach(() => {
 describe("the Why sheet — What the cards show", () => {
   it("leads with the line's own words; every finding names its cards and its reason, what would change it, and its source", () => {
     sheet(spec([conscripts, rhystic, armageddon]));
-    expect(within(dialog()).getByText("At least Bracket 4 (Optimized)")).toBeTruthy();
+    expect(within(dialog()).getByText("At least Bracket 5 (Unlimited)")).toBeTruthy();
     const cardsShow = block("What the cards show");
 
     const land = cardsShow.querySelector<HTMLElement>("[data-factor=land-denial]")!;
     expect(land.textContent).toContain(
-      "Mass land denial: Armageddon. Brackets 1 to 3 expect none.",
+      "Mass land denial: Armageddon. Brackets 1 to 4 expect none.",
     );
-    expect(land.textContent).toContain("Remove Armageddon to fit Bracket 3.");
+    expect(land.textContent).toContain("Remove Armageddon to fit Bracket 4.");
     const tagger = within(land).getByRole("link", { name: /Community-tagged on Scryfall Tagger/ });
     expect(tagger.getAttribute("href")).toBe(
       "https://tagger.scryfall.com/tags/card/mass-land-denial",
@@ -270,10 +270,10 @@ describe("the Why sheet — What the cards show", () => {
       within(dialog()).getByText("The list isn't finished. This is what the cards show so far."),
     ).toBeTruthy();
     const row = block("What the cards show").querySelector<HTMLElement>(
-      "[data-factor='combo:618-1537']",
+      "[data-question='combo:plan-618-1537']",
     )!;
     expect(row.textContent).toContain(
-      "Two-card combo with your commander: Kiki-Jiki, Mirror Breaker + Zealous Conscripts. Brackets 1 and 2 expect none.",
+      "Kiki-Jiki, Mirror Breaker + Zealous Conscripts can work together. Planned two-card combos start at Bracket 4, even late in the game.",
     );
     expect(row.textContent).toContain(
       "Infinite creature tokens with haste, Infinite death triggers, 2 cards · How it works",
@@ -283,7 +283,7 @@ describe("the Why sheet — What the cards show", () => {
         .getByRole("link", { name: /How it works/ })
         .getAttribute("href"),
     ).toBe("https://commanderspellbook.com/combo/618-1537/");
-    expect(row.textContent).toContain("Remove Zealous Conscripts to fit Bracket 2.");
+    expect(row.textContent).toContain("Do you plan to use this two-card combo?");
   });
 
   it("nothing found says so plainly", () => {
@@ -301,10 +301,12 @@ describe("the Why sheet — What the cards show", () => {
       within(cardsShow).getByText("The list can't answer these. You and your table can."),
     ).toBeTruthy();
     const chain = cardsShow.querySelector<HTMLElement>("[data-question^='extra-turns:']")!;
-    expect(within(chain).getByText("Do these extra turns chain?")).toBeTruthy();
+    expect(
+      within(chain).getByText("Do you plan to take more than one extra turn in a game?"),
+    ).toBeTruthy();
     // The reason doesn't name the cards, so the row does.
     expect(within(chain).getByText("Temporal Manipulation, Time Warp")).toBeTruthy();
-    expect(within(chain).getByText("If yes, it's at least Bracket 4 (Optimized).")).toBeTruthy();
+    expect(within(chain).getByText("If yes, it's at least Bracket 4 (High-Power).")).toBeTruthy();
     const land = cardsShow.querySelector<HTMLElement>("[data-question^='land-denial:']")!;
     expect(within(land).getByText("Does it deny lands the way Armageddon does?")).toBeTruthy();
     // Its reason already names Liliana — no second list.
@@ -332,7 +334,7 @@ describe("the Why sheet — What the cards show", () => {
     ).toBeTruthy();
     expect(within(cardsShow).getByText("Couldn't check combos.")).toBeTruthy();
     expect(
-      within(dialog()).getByText(/^At least Bracket 3 \(Upgraded\) · Couldn't check/),
+      within(dialog()).getByText(/^At least Bracket 3 \(Clash\) · Couldn't check/),
     ).toBeTruthy();
   });
 });
@@ -344,10 +346,10 @@ describe("the Why sheet — What this read assumes", () => {
     expect(read.assumptions).toHaveLength(7);
     for (const line of read.assumptions) expect(within(assumes).getByText(line)).toBeTruthy();
     expect(
-      within(assumes).getByText(/Game Changers: Wizards' list as of Oct 4, 2026\./),
+      within(assumes).getByText(/Scryfall last checked Game Changers on Oct 4, 2026\./),
     ).toBeTruthy();
     const rules = within(assumes).getByRole("link", {
-      name: /Wizards' Commander Brackets, as of Feb 9, 2026/,
+      name: /Wizards' Commander Brackets, as of Dec 14, 2026/,
     });
     expect(rules.getAttribute("href")).toBe(
       "https://magic.wizards.com/en/formats/commander#brackets",
@@ -440,7 +442,7 @@ describe("Y4b — the player's side of the sheet", () => {
     const target = block("Your target");
     const group = within(target).getByRole("group", { name: "Your target" });
     expect(pressed(group)).toEqual(["3"]);
-    expect(within(target).getByText("Bracket 3 (Upgraded)")).toBeTruthy();
+    expect(within(target).getByText("Bracket 3 (Clash)")).toBeTruthy();
     fireEvent.click(within(group).getByRole("button", { name: "Not set" }));
     expect(onGoalsChange).toHaveBeenLastCalledWith({ v: 1, exceptions: "Ask me" });
   });
@@ -478,16 +480,18 @@ describe("Y4b — the player's side of the sheet", () => {
       onGoalsChange: vi.fn(),
     });
     expect(
-      within(dialog()).getByText("Your target: Bracket 2 · the cards say at least 4"),
+      within(dialog()).getByText("Your target: Bracket 2 · the cards say at least 5"),
     ).toBeTruthy();
     const callout = block("Your target").querySelector<HTMLElement>(
       "[data-slot=bracket-conflicts]",
     )!;
     expect(within(callout).getByText("Above your target")).toBeTruthy();
     expect(
-      within(callout).getByText("Your target is Bracket 2 (Core). These put the deck above it:"),
+      within(callout).getByText(
+        "Your target is Bracket 2 (Battlecruiser). These put the deck above it:",
+      ),
     ).toBeTruthy();
-    expect(read.conflicts).toEqual(["land-denial", "game-changers", "combo:618-1537"]);
+    expect(read.conflicts).toEqual(["land-denial", "game-changers"]);
     const rows = [...callout.querySelectorAll<HTMLElement>("[data-conflict]")];
     expect(rows.map((r) => r.dataset.conflict)).toEqual(read.conflicts);
     expect(rows[1].textContent).toContain("1 Game Changer: Rhystic Study.");
@@ -495,14 +499,18 @@ describe("Y4b — the player's side of the sheet", () => {
     // The findings list above is untouched: the target never hides evidence.
     expect(
       block("What the cards show").querySelectorAll("[data-factor]").length,
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("Y7b: each card a conflict names gets Swap {card}… where the editor can swap it — the commander and the lands get none", () => {
     const onSwapCard = vi.fn();
     const scapes = named("Armageddon Twin", { mld: "clear" }, { primaryType: "Land" });
     sheet(spec([conscripts, rhystic, armageddon, scapes]), {
-      goals: { v: 1, targetLevel: 2 },
+      goals: {
+        v: 1,
+        targetLevel: 2,
+        answers: { rulesetVersion: 2, calls: { "combo:plan-618-1537": "yes" } },
+      },
       onGoalsChange: vi.fn(),
       onSwapCard,
       // The editor's rule: a main-list card the adapter offers (never the commander or a land).
@@ -561,7 +569,7 @@ describe("Y4b — the player's side of the sheet", () => {
     });
   });
 
-  it("How it plays: optional and collapsed; four questions, Yes / No / Not sure, each answer stamped with today's rules", () => {
+  it("How it plays: optional and collapsed; five questions, Yes / No / Not sure, each answer stamped with today's rules", () => {
     const onGoalsChange = vi.fn();
     sheet(spec([]), { combos: [], goals: null, onGoalsChange });
     const trigger = within(dialog()).getByRole("button", { name: "How it plays" });
@@ -585,14 +593,14 @@ describe("Y4b — the player's side of the sheet", () => {
     );
     expect(onGoalsChange).toHaveBeenLastCalledWith({
       v: 1,
-      answers: { rulesetVersion: 1, play: { quality: "yes" } },
+      answers: { rulesetVersion: 2, play: { quality: "yes" } },
     });
   });
 
   it("answers already given show as pressed, and the closed block counts them", () => {
     sheet(spec([]), {
       combos: [],
-      goals: { v: 1, answers: { rulesetVersion: 1, play: { theme: "no", fast: "unsure" } } },
+      goals: { v: 1, answers: { rulesetVersion: 2, play: { theme: "no", fast: "unsure" } } },
       onGoalsChange: vi.fn(),
     });
     const trigger = within(dialog()).getByRole("button", { name: /How it plays/ });
@@ -603,7 +611,7 @@ describe("Y4b — the player's side of the sheet", () => {
     ).toEqual(["No"]);
     // "Not theme first" alone already says past Exhibition.
     expect(
-      within(dialog()).getByText("Bracket 2 (Core) · from the cards and your answers"),
+      within(dialog()).getByText("Bracket 2 (Battlecruiser) · from the cards and your answers"),
     ).toBeTruthy();
   });
 
@@ -620,7 +628,7 @@ describe("Y4b — the player's side of the sheet", () => {
     fireEvent.click(within(group).getByRole("button", { name: "No" }));
     expect(onGoalsChange).toHaveBeenLastCalledWith({
       v: 1,
-      answers: { rulesetVersion: 1, calls: { [liliKey]: "no" } },
+      answers: { rulesetVersion: 2, calls: { [liliKey]: "no" } },
     });
     expect(
       within(cardsShow).getByText("Answers that change the read are shown on your share page."),
@@ -630,11 +638,11 @@ describe("Y4b — the player's side of the sheet", () => {
   it("an answered question keeps its place in Your call with its answer pressed", () => {
     sheet(spec([liliana]), {
       combos: [],
-      goals: { v: 1, answers: { rulesetVersion: 1, calls: { [liliKey]: "yes" } } },
+      goals: { v: 1, answers: { rulesetVersion: 2, calls: { [liliKey]: "yes" } } },
       onGoalsChange: vi.fn(),
     });
     expect(
-      within(dialog()).getByText("Bracket 4 (Optimized) · from the cards and your answers"),
+      within(dialog()).getByText("Bracket 5 (Unlimited) · from the cards and your answers"),
     ).toBeTruthy();
     const land = document.querySelector<HTMLElement>(`[data-question='${liliKey}']`)!;
     expect(pressed(within(land).getByRole("group"))).toEqual(["Yes"]);
@@ -655,7 +663,7 @@ describe("Y4b — the player's side of the sheet", () => {
     fireEvent.click(no); // Enter or Space on a native button
     expect(onGoalsChange).toHaveBeenLastCalledWith({
       v: 1,
-      answers: { rulesetVersion: 1, calls: { [liliKey]: "no" } },
+      answers: { rulesetVersion: 2, calls: { [liliKey]: "no" } },
     });
   });
 
@@ -666,7 +674,7 @@ describe("Y4b — the player's side of the sheet", () => {
       answers: { rulesetVersion: 0, play: { cedh: "no" }, calls: { [liliKey]: "yes" } },
     };
     const { read } = sheet(spec([liliana]), { combos: [], goals: stale, onGoalsChange });
-    expect(read).toMatchObject({ answersStale: true, suggested: 4 });
+    expect(read).toMatchObject({ answersStale: true, suggested: 5 });
     const notice = document.querySelector<HTMLElement>("[data-slot=bracket-stale]")!;
     expect(within(notice).getByText("Rules changed since you answered")).toBeTruthy();
     expect(
@@ -682,14 +690,14 @@ describe("Y4b — the player's side of the sheet", () => {
     fireEvent.click(within(notice).getByRole("button", { name: "Keep my answers" }));
     expect(onGoalsChange).toHaveBeenLastCalledWith({
       v: 1,
-      answers: { rulesetVersion: 1, play: { cedh: "no" }, calls: { [liliKey]: "yes" } },
+      answers: { rulesetVersion: 2, play: { cedh: "no" }, calls: { [liliKey]: "yes" } },
     });
   });
 
   it("answers under today's rules raise no notice", () => {
     sheet(spec([liliana]), {
       combos: [],
-      goals: { v: 1, answers: { rulesetVersion: 1, calls: { [liliKey]: "yes" } } },
+      goals: { v: 1, answers: { rulesetVersion: 2, calls: { [liliKey]: "yes" } } },
       onGoalsChange: vi.fn(),
     });
     expect(document.querySelector("[data-slot=bracket-stale]")).toBeNull();
@@ -704,7 +712,11 @@ describe("BRACKET-FIT — the conflict callout's door", () => {
     const onFitTarget = vi.fn();
     const onSwapCard = vi.fn();
     sheet(spec([conscripts, rhystic, armageddon]), {
-      goals: { v: 1, targetLevel: 2 },
+      goals: {
+        v: 1,
+        targetLevel: 2,
+        answers: { rulesetVersion: 2, calls: { "combo:plan-618-1537": "yes" } },
+      },
       onGoalsChange: vi.fn(),
       onSwapCard,
       canSwap: (id) => id !== kiki.id,
@@ -716,7 +728,7 @@ describe("BRACKET-FIT — the conflict callout's door", () => {
     expect(button.className).toContain("pointer-coarse:h-11");
     // After the lead, before the conflicts' rows.
     const lead = within(callout()!).getByText(
-      "Your target is Bracket 2 (Core). These put the deck above it:",
+      "Your target is Bracket 2 (Battlecruiser). These put the deck above it:",
     );
     expect(lead.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
@@ -789,7 +801,7 @@ describe("BRACKET-FIT — the conflict callout's door", () => {
 describe("BRACKET-UP — Below your target's door", () => {
   const below = () => document.querySelector<HTMLElement>("[data-slot=bracket-below]");
   const door = () => document.querySelector<HTMLElement>("[data-slot=bracket-up-door]");
-  const quality = { rulesetVersion: 1, play: { quality: "yes" as const } };
+  const quality = { rulesetVersion: 2, play: { quality: "yes" as const } };
   const lili = `land-denial:${liliana.externalKey}`;
 
   it("the target above what the cards show: the box, where the cards stand, and the door that hands the click to the editor", () => {
@@ -802,7 +814,7 @@ describe("BRACKET-UP — Below your target's door", () => {
     });
     expect(within(below()!).getByRole("heading", { name: "Below your target" })).toBeTruthy();
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 4 (Optimized). The cards show at least Bracket 3 (Upgraded).",
+      "Your target is Bracket 4 (High-Power). The cards show at least Bracket 3 (Clash).",
     );
     const button = within(below()!).getByRole("button", { name: "Upgrade toward Bracket 4…" });
     expect(button).toBe(door());
@@ -832,7 +844,7 @@ describe("BRACKET-UP — Below your target's door", () => {
       onUpgradeTarget: vi.fn(),
     });
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 3 (Upgraded). Nothing in this list raises the bracket.",
+      "Your target is Bracket 3 (Clash). Nothing in this list raises the bracket.",
     );
     expect(door()?.textContent).toBe("Upgrade toward Bracket 3…");
   });
@@ -842,14 +854,14 @@ describe("BRACKET-UP — Below your target's door", () => {
     // A Game Changer (3) and Liliana's land-denial call (4 on a yes): the line reads "3 or 4".
     sheet(spec([liliana, rhystic]), { combos: [], goals: { v: 1, targetLevel: 4 }, ...owner });
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 4 (Optimized). The cards show at least Bracket 3 (Upgraded). An answer under Your call can raise it.",
+      "Your target is Bracket 4 (High-Power). The cards show at least Bracket 3 (Clash). An answer under Your call can raise it.",
     );
     expect(door()?.textContent).toBe("Upgrade toward Bracket 4…");
     cleanup();
     // The call alone: nothing else in the list raises the read.
     sheet(spec([liliana]), { combos: [], goals: { v: 1, targetLevel: 4 }, ...owner });
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 4 (Optimized). Nothing in this list raises the bracket unless an answer under Your call does.",
+      "Your target is Bracket 4 (High-Power). Nothing in this list raises the bracket unless an answer under Your call does.",
     );
     expect(door()?.textContent).toBe("Upgrade toward Bracket 4…");
     cleanup();
@@ -861,12 +873,12 @@ describe("BRACKET-UP — Below your target's door", () => {
   it("an answered call: where the cards and the answers stand, and no call sentence", () => {
     sheet(spec([liliana, rhystic]), {
       combos: [],
-      goals: { v: 1, targetLevel: 4, answers: { rulesetVersion: 1, calls: { [lili]: "no" } } },
+      goals: { v: 1, targetLevel: 4, answers: { rulesetVersion: 2, calls: { [lili]: "no" } } },
       onGoalsChange: vi.fn(),
       onUpgradeTarget: vi.fn(),
     });
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 4 (Optimized). The cards and your answers say Bracket 3 (Upgraded).",
+      "Your target is Bracket 4 (High-Power). The cards and your answers say Bracket 3 (Clash).",
     );
     expect(door()?.textContent).toBe("Upgrade toward Bracket 4…");
   });
@@ -890,7 +902,7 @@ describe("BRACKET-UP — Below your target's door", () => {
       onUpgradeTarget: vi.fn(),
     });
     expect(below()!.querySelector("p")?.textContent).toBe(
-      "Your target is Bracket 4 (Optimized). The cards and your answers say Bracket 3 (Upgraded).",
+      "Your target is Bracket 4 (High-Power). The cards and your answers say Bracket 3 (Clash).",
     );
     cleanup();
     sheet(spec([]), {
@@ -971,10 +983,10 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     const box = changeCallout()!;
     expect(box.dataset.change).toBe("set");
     expect(
-      within(targetBlock()).getByRole("group", { name: "Target set: Bracket 3 (Upgraded)" }),
+      within(targetBlock()).getByRole("group", { name: "Target set: Bracket 3 (Clash)" }),
     ).toBe(box);
     expect([...box.children].map((c) => c.textContent)).toEqual([
-      "Target set: Bracket 3 (Upgraded) Undo",
+      "Target set: Bracket 3 (Clash) Undo",
       // Always, and first.
       "Your cards didn't change.",
       "1 thing in the list puts the deck above it. See Above your target below.",
@@ -985,10 +997,11 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     expect(rowsLead()).toBe("What Bracket 3 allows:");
     expect(rows()).toEqual([
       "Game Changers: Up to three",
+      "Permanent Fast Mana: None",
       "Mass land denial: None",
-      "Extra turns: A few, never chained or looped",
-      "Two-card combos: None before turn 6",
-      "Games last: At least 6 turns",
+      "Extra turns: Plan for at most one",
+      "Two-card combos: None planned",
+      "Setup before a loss: About 7 turns",
     ]);
     // The rows are the adapter's guide rows, verbatim.
     expect(rows()).toEqual(
@@ -1007,22 +1020,24 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
 
   it("changed 2 to 4, then 4 to 2: the count against the new target beside the old one, only the rows that differ", () => {
     render(<Owner list={four()} combos={[kikiCombo]} initial={{ v: 1, targetLevel: 2 }} />);
-    expect(conflictRows()).toBe(3);
+    expect(conflictRows()).toBe(2);
     fireEvent.click(choice("4"));
     expect(changeCallout()!.dataset.change).toBe("changed");
     expect(changeCallout()!.firstElementChild!.textContent).toBe(
       "Target changed from Bracket 2 to Bracket 4 Undo",
     );
     expect(changeCallout()!.children[1].textContent).toBe("Your cards didn't change.");
-    expect(part("above")).toBe("Nothing in the list puts the deck above it (before, 3 did).");
-    expect(conflictRows()).toBe(0);
+    expect(part("above")).toBe(
+      "1 thing in the list puts the deck above it (before, 2 did). See Above your target below.",
+    );
+    expect(conflictRows()).toBe(1);
     expect(rowsLead()).toBe("Where Bracket 4 differs from Bracket 2:");
     expect(rows()).toEqual([
-      "Game Changers: No limit (was None)",
-      "Mass land denial: Allowed (was None)",
-      "Extra turns: No limit (was A few, never chained or looped)",
-      "Two-card combos: No limit (was None)",
-      "Games last: At least 4 turns (was At least 8 turns)",
+      "Game Changers: Up to six (was None)",
+      "Permanent Fast Mana: Up to three (was None)",
+      "Extra turns: No limit (was Plan for at most one)",
+      "Two-card combos: No limit (was None planned)",
+      "Setup before a loss: About 5 turns (was About 8 turns)",
     ]);
     expect(part("tools")).toBe(ALL_TOOLS);
     expect(part("shown")).toBe(
@@ -1034,16 +1049,16 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
       "Target changed from Bracket 4 to Bracket 2 Undo",
     );
     expect(part("above")).toBe(
-      "3 things in the list put the deck above it (before, none did). See Above your target below.",
+      "2 things in the list put the deck above it (before, 1 did). See Above your target below.",
     );
-    expect(conflictRows()).toBe(3);
+    expect(conflictRows()).toBe(2);
     expect(rowsLead()).toBe("Where Bracket 2 differs from Bracket 4:");
     expect(rows()).toEqual([
-      "Game Changers: None (was No limit)",
-      "Mass land denial: None (was Allowed)",
-      "Extra turns: A few, never chained or looped (was No limit)",
-      "Two-card combos: None (was No limit)",
-      "Games last: At least 8 turns (was At least 4 turns)",
+      "Game Changers: None (was Up to six)",
+      "Permanent Fast Mana: None (was Up to three)",
+      "Extra turns: Plan for at most one (was No limit)",
+      "Two-card combos: None planned (was No limit)",
+      "Setup before a loss: About 8 turns (was About 5 turns)",
     ]);
     // Replaced, never stacked.
     expect(targetBlock().querySelectorAll("[data-slot=bracket-target-change]")).toHaveLength(1);
@@ -1057,7 +1072,7 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     expect([...box.children].map((c) => c.textContent)).toEqual([
       "Target cleared Undo",
       "Your cards didn't change.",
-      "Nothing is marked above a target now (before, 3 things were).",
+      "Nothing is marked above a target now (before, 2 things were).",
       "Suggestions, Autofill and Alternatives stop leaving out cards for a target, and the Combos tab stops marking combos above one.",
       "No target shows on your share page, in link previews or where the deck is listed.",
     ]);
@@ -1065,7 +1080,7 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     expect(targetBlock().querySelector("[data-slot=bracket-conflicts]")).toBeNull();
   });
 
-  it("truth: the count is the read the sheet renders, on lists proving Bracket 1 to 4, at every level and Not set, against the real assess", () => {
+  it("truth: the count is the read the sheet renders, on lists with different bracket floors, at every level and Not set, against the real assess", () => {
     const lists = [
       { list: spec([]), combos: [] },
       { list: spec([timeWarp]), combos: [] },
@@ -1106,12 +1121,12 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
       }
       cleanup();
     }
-    expect(minimums).toEqual([1, 2, 3, 4]);
+    expect(minimums).toEqual([1, 1, 3, 5]);
   });
 
   it("Undo puts the previous target back on the goals as they are then: answers and exceptions stay; focus returns to the choice", async () => {
     const onGoals = vi.fn();
-    const answers = { rulesetVersion: 1, play: { quality: "yes" as const } };
+    const answers = { rulesetVersion: 2, play: { quality: "yes" as const } };
     render(
       <Owner
         list={four()}
@@ -1146,7 +1161,7 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     expect(onGoals).toHaveBeenCalledTimes(3);
     expect(changeCallout()).toBeNull();
     expect(pressedChoice()).toEqual(["2"]);
-    expect(conflictRows()).toBe(3);
+    expect(conflictRows()).toBe(2);
     expect(document.activeElement).toBe(choice("2"));
     expect(status().textContent).toBe("");
   });
@@ -1198,9 +1213,7 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     three.focus();
     fireEvent.click(three);
     await frame();
-    expect(status().textContent).toBe(
-      "Target set: Bracket 3 (Upgraded). Your cards didn't change.",
-    );
+    expect(status().textContent).toBe("Target set: Bracket 3 (Clash). Your cards didn't change.");
     expect(status().getAttribute("role")).toBe("status");
     const box = changeCallout()!;
     expect(box.contains(status())).toBe(false);
@@ -1237,8 +1250,13 @@ describe("TARGET-CHANGES — a pick of Your target says what it did", () => {
     expect(changeCallout()!.firstElementChild!.textContent).toBe(
       "Target changed from Bracket 4 to Bracket 5 Undo",
     );
-    // Only the row that differs between the two.
-    expect(rows()).toEqual(["Games last: Any number of turns (was At least 4 turns)"]);
+    // Only the rows that differ between the two.
+    expect(rows()).toEqual([
+      "Game Changers: No limit (was Up to six)",
+      "Permanent Fast Mana: No limit (was Up to three)",
+      "Mass land denial: Allowed (was None)",
+      "Setup before a loss: No expectation (was About 5 turns)",
+    ]);
     expect(targetBlock().querySelectorAll("[data-slot=bracket-target-change]")).toHaveLength(1);
 
     rerender(<Owner list={list} combos={[kikiCombo]} open={false} />);
@@ -1331,7 +1349,7 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
       within(block).getByRole("heading", { level: 3, name: "How fast it looks" }),
     ).toBeTruthy();
     expect(rows()).toEqual([
-      "Fast mana: 0 (mana sources costing 1 or less)",
+      "Fast mana: 0 (mana sources costing 1 or less, separate from the Permanent Fast Mana limit)",
       "Tutors: 0 (cards that search for other cards, land tutors aside)",
       "Curve: average mana value 3.43, 36 lands",
     ]);
@@ -1339,7 +1357,7 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
       "These show how fast the list looks. They don't change the bracket.",
     );
     expect(read.assumptions).toContain(
-      "Tutors and fast mana don't change the read. Wizards dropped tutor limits in October 2025.",
+      "Only Game Changers in the Permanent Fast Mana category count toward its limit. Sol Ring is outside that list. There is no separate tutor limit.",
     );
     // After What the cards show, before What this read assumes.
     const cardsShow = block.ownerDocument.getElementById(
@@ -1358,7 +1376,7 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
   it("the facts count what the list holds: fast mana at 1 or less, tutors, the curve with the lands", () => {
     sheet(spec([rock(1), rock(2), demonic], 100, 30), { combos: [] });
     expect(rows()).toEqual([
-      "Fast mana: 2 (mana sources costing 1 or less)",
+      "Fast mana: 2 (mana sources costing 1 or less, separate from the Permanent Fast Mana limit)",
       "Tutors: 1 (cards that search for other cards, land tutors aside)",
       "Curve: average mana value 3.41, 30 lands",
     ]);
@@ -1390,9 +1408,9 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
       ),
     );
     const next = onGoalsChange.mock.lastCall![0] as DeckGoals;
-    expect(next).toEqual({ v: 1, answers: { rulesetVersion: 1, play: { cedh: "yes" } } });
+    expect(next).toEqual({ v: 1, answers: { rulesetVersion: 2, play: { cedh: "yes" } } });
     expect(goalsPatchBody(next)).toBe(
-      '{"goals":{"answers":{"play":{"cedh":"yes"},"rulesetVersion":1},"v":1}}',
+      '{"goals":{"answers":{"play":{"cedh":"yes"},"rulesetVersion":2},"v":1}}',
     );
   });
 
@@ -1427,7 +1445,7 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
     (answer) => {
       sheet(spec([], 100, 26), {
         combos: [],
-        goals: { v: 1, answers: { rulesetVersion: 1, play: { cedh: answer } } },
+        goals: { v: 1, answers: { rulesetVersion: 2, play: { cedh: answer } } },
         onGoalsChange: vi.fn(),
       });
       expect(speedBlock()).toBeTruthy();
@@ -1439,7 +1457,7 @@ describe("BRACKET-SPEED — How fast it looks, and the owner's nudge", () => {
   it("an answer to another question does not quiet it", () => {
     sheet(spec([], 100, 26), {
       combos: [],
-      goals: { v: 1, answers: { rulesetVersion: 1, play: { fast: "yes" } } },
+      goals: { v: 1, answers: { rulesetVersion: 2, play: { fast: "yes" } } },
       onGoalsChange: vi.fn(),
     });
     expect(nudge()).toBeTruthy();
@@ -1587,7 +1605,7 @@ describe("Y5 — the share page's sheet reads only", () => {
     ] as const) {
       const goals: DeckGoals = {
         v: 1,
-        answers: { rulesetVersion: 1, calls: { [chain.id]: answer } },
+        answers: { rulesetVersion: 2, calls: { [chain.id]: answer } },
       };
       sheet(list, { combos: [], goals });
       const dialog = screen.getByRole("dialog");

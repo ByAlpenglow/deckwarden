@@ -3,7 +3,7 @@
  * `assessBracket`: on fixture lists below a target, swapping `more` Game
  * Changers in (each for a filler, as an upgrade does) makes the cards show
  * the target's level, and one fewer doesn't. One shows Bracket 3, four show
- * Bracket 4, a target of 5 asks for the same four (no list proves cEDH);
+ * Bracket 4, seven show Bracket 5 by total count.
  * Bracket 2 allows none, so no count shows it; a commander that is a Game
  * Changer is one the list already holds.
  */
@@ -123,9 +123,9 @@ describe("mtgBrackets.toward — Game Changers carry the read up to the target",
     expect(towardOf(list(urza, []), 4)?.more).toBe(3);
   });
 
-  it("a target of 5 asks for the four that show Bracket 4: no list proves cEDH", () => {
-    expect(towardOf(list(commander, []), 5)?.more).toBe(4);
-    expect(towardOf(list(commander, changers.slice(0, 4)), 5)).toBeNull();
+  it("seven total Game Changers reach Unlimited even outside cEDH", () => {
+    expect(towardOf(list(commander, []), 5)?.more).toBe(7);
+    expect(towardOf(list(commander, changers.slice(0, 4)), 5)?.more).toBe(3);
   });
 
   it("nothing to carry: Bracket 2 allows no Game Changer, and a floor at the target or above takes none", () => {

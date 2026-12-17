@@ -108,6 +108,10 @@ const read = (l: List, target: number | null) =>
     deck: l.deck,
     cards: l.cards,
     combos: l.combos,
+    answers: {
+      rulesetVersion: 2,
+      calls: { "combo:plan-kiki": "yes", "combo:plan-oracle": "yes", "combo:plan-pair": "yes" },
+    },
     freshness: FRESH,
     targetLevel: target,
   });
@@ -117,6 +121,10 @@ const fixesOf = (l: List, target: number | null) => {
     deck: l.deck,
     cards: l.cards,
     combos: l.combos,
+    answers: {
+      rulesetVersion: 2,
+      calls: { "combo:plan-kiki": "yes", "combo:plan-oracle": "yes", "combo:plan-pair": "yes" },
+    },
     freshness: FRESH,
     targetLevel: target,
   });
@@ -190,37 +198,41 @@ describe("mtgBrackets.fixes — the read's counts, said as cards to take out", (
       remove: 2,
       from: [armageddon.id, ravages.id],
     });
-    expect(one.get("extra-turns")).toEqual({
-      factor: "extra-turns",
-      remove: 2,
-      from: [temporal.id, timeWarp.id],
-    });
+    expect(one.has("extra-turns")).toBe(false);
     // A combo: one piece that isn't the commander.
-    expect(one.get("combo:kiki")).toEqual({
-      factor: "combo:kiki",
+    expect(one.get("combo:plan-kiki")).toEqual({
+      factor: "combo:plan-kiki",
       remove: 1,
       from: [conscripts.id],
     });
-    expect(one.get("combo:oracle")?.from).toEqual([consultation.id, thoracle.id]);
+    expect(one.get("combo:plan-oracle")?.from).toEqual([consultation.id, thoracle.id]);
     expect(one.get("combo:loop")?.from).toEqual([cA.id, cB.id, rhystic.id]);
     expect(one.get("combo:lock")?.from).toEqual([rA.id, rB.id, rC.id]);
 
     const t2 = byFactor(at(2).fixes);
     // Extra turns are allowed at 2, and so is a combo Spellbook rates 2.
     expect([...t2.keys()].sort()).toEqual(
-      ["combo:kiki", "combo:oracle", "combo:lock", "game-changers", "land-denial"].sort(),
+      ["combo:plan-kiki", "combo:plan-oracle", "combo:lock", "game-changers", "land-denial"].sort(),
     );
     expect(t2.get("game-changers")?.remove).toBe(5);
 
     const t3 = byFactor(at(3).fixes);
-    // Three allowed at 3: two of the five; two-card combos are allowed (late) at 3.
-    expect([...t3.keys()].sort()).toEqual(["combo:lock", "game-changers", "land-denial"]);
+    // Three allowed at 3: two of the five; planned combos are still above the target.
+    expect([...t3.keys()].sort()).toEqual([
+      "combo:lock",
+      "combo:plan-kiki",
+      "combo:plan-oracle",
+      "game-changers",
+      "land-denial",
+    ]);
     expect(t3.get("game-changers")?.remove).toBe(2);
   });
 
-  it("no target, or nothing above it, needs nothing; nothing reads above 4", () => {
+  it("no target, or nothing above it, needs nothing; only land denial here exceeds 4", () => {
     expect(fixesOf(EVERYTHING, null)).toEqual([]);
-    expect(fixesOf(EVERYTHING, 4)).toEqual([]);
+    expect(fixesOf(EVERYTHING, 4)).toEqual([
+      { factor: "land-denial", remove: 2, from: [armageddon.id, ravages.id] },
+    ]);
     expect(fixesOf(EVERYTHING, 5)).toEqual([]);
     expect(fixesOf(list([kiki], [rhystic], []), 3)).toEqual([]);
   });
@@ -270,8 +282,8 @@ describe("mtgBrackets.fixes — the read's counts, said as cards to take out", (
   it("a combo of your commanders alone has nothing to take", () => {
     const pair = combo("pair", [thrasios, tymna]);
     const l = list([thrasios, tymna], [], [pair]);
-    expect(read(l, 2).conflicts).toEqual(["combo:pair"]);
-    expect(fixesOf(l, 2)).toEqual([{ factor: "combo:pair", remove: 1, from: [] }]);
+    expect(read(l, 2).conflicts).toEqual(["combo:plan-pair"]);
+    expect(fixesOf(l, 2)).toEqual([{ factor: "combo:plan-pair", remove: 1, from: [] }]);
   });
 
   it("copies count where the read counts them: two copies of a Game Changer are two", () => {

@@ -9,18 +9,17 @@
  * src/lib/decks/progress.ts owns it).
  *
  * D5's table, word for word where it speaks:
- * - nothing flagged — "Bracket 1 to 2 · nothing here goes past Core"
- * - a minimum — "At least Bracket 3 (Upgraded)", "At least Bracket 4 (Optimized)"
+ * - nothing flagged — "Bracket 1 to 2 · nothing here goes past Battlecruiser"
+ * - a minimum — "At least Bracket 3 (Clash)", "At least Bracket 4 (High-Power)"
  * - a call pending — "Bracket 3 or 4 · one combo is your call"
- * - with answers — "Bracket 4 (Optimized) · from the cards and your answers"
+ * - with answers — "Bracket 4 (High-Power) · from the cards and your answers"
  * - a draft — "Bracket: add 34 more cards · 1 Game Changer so far"
  * - a banned card — "Bracket read needs a legal list · 1 banned card"
  *
  * And the lines it leaves out (REDESIGN "Y4a decisions"):
- * - a minimum of 2 — "At least Bracket 2 (Core)" (one extra-turn card, or a
- *   combo Commander Spellbook rates 2);
+ * - a minimum of 2 — "At least Bracket 2 (Battlecruiser)" (a combo Commander Spellbook rates 2);
  * - a read that couldn't check everything leads with its floor and names the
- *   gap — "At least Bracket 3 (Upgraded) · Couldn't check extra turns"; with
+ *   gap — "At least Bracket 3 (Clash) · Couldn't check extra turns"; with
  *   nothing flagged it claims nothing — "Bracket read incomplete · Couldn't
  *   check combos";
  * - a card that isn't legal is never called banned — "· 1 card not legal in
@@ -31,7 +30,7 @@
  *   D5's "Your target 2 · the cards say 3+" without the notation D0 forbids:
  *   "Your target: Bracket 2 · the cards say at least 3"; at or above what
  *   the cards prove it reads the same way ("Your target: Bracket 3 · the
- *   cards say at least 2", "… · nothing here goes past Core"), so the
+ *   cards say at least 2", "… · nothing here goes past Battlecruiser"), so the
  *   target never hides the read (D11). A draft's and a blocked list's lines
  *   don't change: the sheet shows the target there;
  * - answers with a call still open say both — "Bracket 3 or 4 · from the
@@ -39,7 +38,7 @@
  *
  * Y5 adds the share page's voice (`ctx.voice: "table"` — REDESIGN "Y5
  * decisions"), the same read said to the pod: the target leads as "Played
- * as Bracket 2 (Core) · the cards say at least 3" (D6's "Played as Bracket
+ * as Bracket 2 (Battlecruiser) · the cards say at least 3" (D6's "Played as Bracket
  * 2 · the cards say 3+" without the notation, and with the level's name —
  * strangers read it), "your answers" become "the owner's answers" and
  * "your call" "the owner's call". And "At the table"'s evidence rows
@@ -66,7 +65,7 @@ import { legalityIssue } from "./validate";
 const LEVELS = BRACKET_RULESET.levels;
 const NOUN = "Bracket";
 
-/** "Bracket 3 (Upgraded)". */
+/** "Bracket 3 (Clash)". */
 function named(level: number): string {
   const name = LEVELS.find((l) => l.level === level)?.name;
   return name ? `${NOUN} ${level} (${name})` : `${NOUN} ${level}`;
@@ -75,8 +74,7 @@ function named(level: number): string {
 /**
  * The brackets a list with nothing flagged can't tell apart: those barring
  * every kind of card the read flags (Game Changers, mass land denial,
- * two-card combos) — Exhibition and Core, which differ only by intent (and
- * by one extra-turn card, which the read would show). WAVE4 D4's "1–2".
+ * two-card combos) — Exhibition and Battlecruiser, which differ in pace and intent. WAVE4 D4's "1–2".
  */
 const UNFLAGGED = LEVELS.filter(
   (l) => l.gameChangers === 0 && !l.landDenial && l.twoCardCombos === "none",
@@ -106,12 +104,13 @@ function joinList(items: readonly string[], last: "and" | "or"): string {
   return `${items.slice(0, -1).join(", ")} ${last} ${items[items.length - 1]}`;
 }
 
-/** Copies of these cards in the list, every zone — the read counts Game Changers and extra turns by copy. */
+/** Count copies from the same zones as the bracket assessment. */
 function copiesOf(ctx: BracketLineContext<MtgAttrs>, ids: readonly string[]): number {
   const wanted = new Set(ids);
   let n = 0;
-  for (const entries of Object.values(ctx.deck.zones)) {
-    for (const e of entries) if (wanted.has(e.cardId)) n += e.qty;
+  for (const zone of mtgFormat(ctx.deck.formatCode)?.zones ?? []) {
+    if (!zone.countsTowardSize) continue;
+    for (const e of ctx.deck.zones[zone.id] ?? []) if (wanted.has(e.cardId)) n += e.qty;
   }
   return n;
 }
@@ -125,7 +124,9 @@ function foundSoFar(read: BracketRead, ctx: BracketLineContext<MtgAttrs>): strin
     const n = copiesOf(ctx, gameChangers.cards);
     parts.push(`${n} ${plural(n, "Game Changer", "Game Changers")}`);
   }
-  const combos = found.filter((f) => f.combo !== undefined).length;
+  const combos = new Set(
+    [...found, ...read.review].flatMap((f) => (f.combo === undefined ? [] : [f.combo])),
+  ).size;
   if (combos > 0) parts.push(`${combos} ${plural(combos, "combo", "combos")}`);
   const landDenial = found.find((f) => f.id === "land-denial");
   if (landDenial) {
@@ -173,16 +174,16 @@ const WHOSE: Record<Voice, { answers: string; call: string }> = {
   table: { answers: "the owner's answers", call: "the owner's call" },
 };
 
-/** "one combo is your call", "two cards are your call", "chaining extra turns is your call". */
+/** "one combo is your call", "two cards are your call", "planning multiple extra turns is your call". */
 function yourCall(open: readonly BracketQuestion[], voice: Voice): string {
   const combos = open.filter((q) => q.combo !== undefined).length;
   const cards = open.filter((q) => q.id.startsWith("land-denial:")).length;
-  const chaining = open.filter((q) => q.id.startsWith("extra-turns:")).length;
-  const other = open.length - combos - cards - chaining;
+  const turnPlans = open.filter((q) => q.id.startsWith("extra-turns:")).length;
+  const other = open.length - combos - cards - turnPlans;
   const parts: string[] = [];
   if (combos > 0) parts.push(`${numberWord(combos)} ${plural(combos, "combo", "combos")}`);
   if (cards > 0) parts.push(`${numberWord(cards)} ${plural(cards, "card", "cards")}`);
-  if (chaining > 0) parts.push("chaining extra turns");
+  if (turnPlans > 0) parts.push("planning multiple extra turns");
   if (other > 0) parts.push(`${numberWord(other)} ${plural(other, "question", "questions")}`);
   const singular = parts.length === 1 && combos + cards + other <= 1;
   return `${joinList(parts, "and")} ${singular ? "is" : "are"} ${WHOSE[voice].call}`;
@@ -229,7 +230,7 @@ function openCalls(read: BracketRead, settled: number): BracketQuestion[] {
 /**
  * The read beside a declared target (Y4b): "the cards say at least 3",
  * "the cards and your answers say 4", "the cards say 3 or 4, one combo is
- * your call", "nothing here goes past Core", or what couldn't be checked.
+ * your call", "nothing here goes past Battlecruiser", or what couldn't be checked.
  */
 function cardsSay(read: BracketRead, voice: Voice): string {
   if (read.status === "unavailable") {
@@ -303,10 +304,10 @@ function bandOf(level: number): BracketBand {
 /**
  * The read's bands — `mtgBrackets.bands` (LATER row 151, the /precons
  * filter): the levels `mtgBracketLine` names without a target, each in its
- * band. "Bracket 1 to 2" and "At least Bracket 2 (Core)" are the "1 to 2"
- * band (nothing past Core is proven), "At least Bracket 3 (Upgraded)" the
+ * band. "Bracket 1 to 2" and "At least Bracket 2 (Battlecruiser)" are the "1 to 2"
+ * band (nothing past Battlecruiser is proven), "At least Bracket 3 (Clash)" the
  * "3", "Bracket 3 or 4 · one combo is your call" both, and an incomplete
- * read its floor when it has one ("At least Bracket 3 (Upgraded) ·
+ * read its floor when it has one ("At least Bracket 3 (Clash) ·
  * Couldn't check extra turns"). A blocked list, a draft and "Bracket read
  * incomplete" name none.
  */
@@ -379,6 +380,16 @@ export function mtgBracketTable(read: BracketRead): BracketTableRow[] {
       items: uniqueItems([factor("game-changers")?.cards ?? []]),
       empty: unchecked("gameChangers") ? couldnt : "none",
     },
+    ...(factor("permanent-fast-mana")
+      ? [
+          {
+            id: "permanent-fast-mana",
+            label: "Of those, Permanent Fast Mana",
+            items: uniqueItems([factor("permanent-fast-mana")!.cards]),
+            empty: "none",
+          },
+        ]
+      : []),
     {
       id: "combos",
       label: "Combos (Commander Spellbook)",
@@ -407,6 +418,7 @@ export const MTG_BRACKET_LINKS: BracketsMeta<MtgAttrs>["links"] = {
   source(id) {
     // A factor's id, a question's (`land-denial:<oracle id>`), or a gap's (`unchecked:<feed>`).
     switch (id.replace(/^unchecked:/, "").split(":")[0]) {
+      case "permanent-fast-mana":
       case "game-changers":
       case "gameChangers":
         return BRACKET_RULESET.sources.gameChangers;

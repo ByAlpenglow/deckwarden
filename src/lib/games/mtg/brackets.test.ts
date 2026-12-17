@@ -46,7 +46,10 @@ const scryfallRun = (
   id: 253,
   startedAt,
   stats: {
-    game_changers: { md5: "38ff92800a67529ee6b9fa81f4203033", count: 53 },
+    game_changers: {
+      md5: BRACKET_RULESET.gameChangers.md5,
+      count: BRACKET_RULESET.gameChangers.count,
+    },
     tagger: {
       error: null,
       status: { mld: "fresh", extra_turn: "fresh" },
@@ -113,7 +116,8 @@ const timeWarp = named("Time Warp", { extra_turn: true });
 const temporal = named("Temporal Manipulation", { extra_turn: true });
 const diabolic = named("Diabolic Tutor");
 const solRing = named("Sol Ring");
-const manaVault = named("Mana Vault");
+const signet = named("Arcane Signet");
+const manaVault = named("Mana Vault", { game_changer: true });
 
 /** A Commander list: the commander(s), these cards, and filler up to `size`. */
 function list(specials: MtgCard[], opts: { commanders?: MtgCard[]; size?: number } = {}) {
@@ -161,47 +165,49 @@ const factor = (r: BracketRead, id: string) => r.factors.find((f) => f.id === id
 
 // --- The ruleset ---------------------------------------------------------------------------
 
-describe("the ruleset (adapter data, WAVE4 B as read on 2026-10-02)", () => {
+describe("the ruleset (adapter data, December 14, 2026)", () => {
   it("holds Wizards' five brackets, their allowances and turns", () => {
     expect(
       BRACKET_RULESET.levels.map((l) => [
         l.level,
         l.name,
         l.gameChangers,
+        l.permanentFastMana,
         l.landDenial,
         l.extraTurns,
         l.twoCardCombos,
         l.turns,
       ]),
     ).toEqual([
-      [1, "Exhibition", 0, false, "none", "none", 9],
-      [2, "Core", 0, false, "few", "none", 8],
-      [3, "Upgraded", 3, false, "few", "late", 6],
-      [4, "Optimized", null, true, "any", "any", 4],
-      [5, "cEDH", null, true, "any", "any", null],
+      [1, "Exhibition", 0, 0, false, "one", "none", 9],
+      [2, "Battlecruiser", 0, 0, false, "one", "none", 8],
+      [3, "Clash", 3, 0, false, "one", "none", 7],
+      [4, "High-Power", 6, 3, false, "any", "any", 5],
+      [5, "Unlimited", null, null, true, "any", "any", null],
     ]);
-    expect(BRACKET_RULESET.asOf).toBe("2025-11-05");
-    expect(BRACKET_RULESET.gameChangers.asOf).toBe("2026-02-09");
+    expect(BRACKET_RULESET.asOf).toBe("2026-12-14");
+    expect(BRACKET_RULESET.gameChangers.asOf).toBe("2026-12-14");
   });
 
-  it("reads as version 1 as of the newer of its two dates", () => {
-    expect(mtgBrackets.ruleset).toEqual({ version: 1, asOf: "2026-02-09" });
-    expect(assess(list([])).ruleset).toEqual({ version: 1, asOf: "2026-02-09" });
+  it("reads as version 2 as of the newer of its two dates", () => {
+    expect(mtgBrackets.ruleset).toEqual({ version: 2, asOf: "2026-12-14" });
+    expect(assess(list([])).ruleset).toEqual({ version: 2, asOf: "2026-12-14" });
   });
 
   it("declares the noun, the levels and How it plays for the core", () => {
     expect(mtgBrackets.noun).toBe("bracket");
     expect(mtgBrackets.levels).toEqual([
       { level: 1, name: "Exhibition" },
-      { level: 2, name: "Core" },
-      { level: 3, name: "Upgraded" },
-      { level: 4, name: "Optimized" },
-      { level: 5, name: "cEDH" },
+      { level: 2, name: "Battlecruiser" },
+      { level: 3, name: "Clash" },
+      { level: 4, name: "High-Power" },
+      { level: 5, name: "Unlimited" },
     ]);
     expect(mtgBrackets.questions.map(({ key, question }) => ({ key, question }))).toEqual([
       { key: "theme", question: "Theme first, over power?" },
       { key: "quality", question: "Staples and high card quality?" },
-      { key: "fast", question: "Can it usually win or lock the table before turn 6?" },
+      { key: "fast", question: "Can it usually win or lock the table before turn 7?" },
+      { key: "unlimited", question: "Built to win as quickly as possible, even outside cEDH?" },
       { key: "cedh", question: "Tuned for the cEDH metagame?" },
     ]);
     // Y5 (D6): what a yes or a no tells the pod, under the owner's name.
@@ -214,8 +220,13 @@ describe("the ruleset (adapter data, WAVE4 B as read on 2026-10-02)", () => {
       },
       {
         label: "Pace (owner)",
-        yes: "can usually win or lock the table before turn 6",
-        no: "doesn't usually win before turn 6",
+        yes: "can usually win or lock the table before turn 7",
+        no: "doesn't usually win before turn 7",
+      },
+      {
+        label: "Goal (owner)",
+        yes: "built for the fastest win",
+        no: "not aiming for the fastest win",
       },
       { label: "cEDH (owner)", yes: "tuned for the cEDH metagame", no: "not tuned for cEDH" },
     ]);
@@ -262,7 +273,7 @@ describe("Spellbook's result patterns, ported verbatim (variant.py at 190735d9ab
 // --- D4's evidence table, row by row --------------------------------------------------------
 
 describe("D4: Game Changers (Wizards' list via Scryfall)", () => {
-  it("4 or more → at least Bracket 4", () => {
+  it("four Game Changers reach Bracket 4", () => {
     const r = assess(list([rhystic, rift, tithe, breach]));
     expect(r.minimum).toBe(4);
     expect(r.status).toBe("read");
@@ -310,20 +321,20 @@ describe("D4: Game Changers (Wizards' list via Scryfall)", () => {
 });
 
 describe("D4: mass land denial", () => {
-  it("a clear land-denial card → at least Bracket 4 (Scryfall Tagger)", () => {
+  it("a clear land-denial card → at least Bracket 5 (Scryfall Tagger)", () => {
     const r = assess(list([armageddon]));
-    expect(r.minimum).toBe(4);
+    expect(r.minimum).toBe(5);
     expect(factor(r, "land-denial")).toEqual({
       id: "land-denial",
-      sentence: "Mass land denial: Armageddon. Brackets 1 to 3 expect none.",
+      sentence: "Mass land denial: Armageddon. Brackets 1 to 4 expect none.",
       cards: [armageddon.id],
       source: "Community-tagged on Scryfall Tagger",
-      atLeast: 4,
-      change: "Remove Armageddon to fit Bracket 3.",
+      atLeast: 5,
+      change: "Remove Armageddon to fit Bracket 4.",
     });
   });
 
-  it("a complete combo whose results include mass land denial → at least Bracket 4 (Commander Spellbook)", () => {
+  it("a complete combo whose results include mass land denial → at least Bracket 5 (Commander Spellbook)", () => {
     const lattice = named("Mycosynth Lattice");
     const vandalblast = named("Vandalblast");
     // 2552-3263 as stored: tag R, not relevant.
@@ -333,20 +344,20 @@ describe("D4: mass land denial", () => {
       results: ["Destroy all permanents opponents control", "Mass Land Denial"],
     });
     const r = assess(list([lattice, vandalblast]), [c]);
-    expect(r.minimum).toBe(4);
+    expect(r.minimum).toBe(5);
     expect(factor(r, "combo:2552-3263")).toEqual({
       id: "combo:2552-3263",
       sentence:
-        "Combo: Mycosynth Lattice + Vandalblast (mass land denial). Brackets 1 to 3 expect none.",
+        "Combo: Mycosynth Lattice + Vandalblast (mass land denial). Brackets 1 to 4 expect none.",
       cards: [lattice.id, vandalblast.id],
       source: "Commander Spellbook",
-      atLeast: 4,
-      change: "Remove Mycosynth Lattice or Vandalblast to fit Bracket 3.",
+      atLeast: 5,
+      change: "Remove Mycosynth Lattice or Vandalblast to fit Bracket 4.",
       combo: "2552-3263",
     });
   });
 
-  it("an edge land-denial card → your call, never a firm 4", () => {
+  it("an edge land-denial card → your call, never a firm 5", () => {
     const r = assess(list([liliana]));
     expect(r.minimum).toBe(1);
     expect(r.status).toBe("review");
@@ -357,7 +368,7 @@ describe("D4: mass land denial", () => {
         because: "Liliana of the Veil is tagged land denial, but it depends on how it's played.",
         cards: [liliana.id],
         source: "Community-tagged on Scryfall Tagger",
-        raisesTo: 4,
+        raisesTo: 5,
         answer: null,
       },
     ]);
@@ -365,7 +376,7 @@ describe("D4: mass land denial", () => {
 });
 
 describe("D4: infinite turns and control of every opponent", () => {
-  it("a combo whose results include infinite turns → at least Bracket 4", () => {
+  it("a combo whose results include infinite turns → ask whether they are planned", () => {
     const pilgrimage = named("Deeproot Pilgrimage");
     const prophets = named("Wanderwine Prophets");
     // 2120-5329 as stored.
@@ -374,10 +385,15 @@ describe("D4: infinite turns and control of every opponent", () => {
       results: ["Infinite turns", "Lock"],
     });
     const r = assess(list([pilgrimage, prophets]), [c]);
-    expect(r.minimum).toBe(4);
-    expect(factor(r, "combo:2120-5329")?.sentence).toBe(
-      "Two-card combo: Deeproot Pilgrimage + Wanderwine Prophets (infinite turns). Brackets 1 to 3 expect no chained extra turns.",
-    );
+    expect(r.minimum).toBe(1);
+    expect(r.review).toMatchObject([
+      {
+        id: "combo:plan-2120-5329",
+        raisesTo: 4,
+        because:
+          "Deeproot Pilgrimage + Wanderwine Prophets can give you multiple extra turns. Only planned turns count.",
+      },
+    ]);
   });
 
   it("near-infinite turns count too; infinite turns for an opponent don't", () => {
@@ -387,7 +403,8 @@ describe("D4: infinite turns and control of every opponent", () => {
     const near = assess(list([a, b, c]), [
       combo("near", [a, b, c], { relevant: false, results: ["Near-infinite turns"] }),
     ]);
-    expect(near.minimum).toBe(4);
+    expect(near.minimum).toBe(1);
+    expect(near.review).toMatchObject([{ id: "combo:plan-near", raisesTo: 4 }]);
     const theirs = assess(list([a, b, c]), [
       combo("theirs", [a, b, c], {
         relevant: false,
@@ -395,53 +412,56 @@ describe("D4: infinite turns and control of every opponent", () => {
       }),
     ]);
     expect(theirs.minimum).toBe(1);
+    expect(theirs.review).toEqual([]);
     expect(factorIds(theirs)).toEqual([]);
   });
 
-  it("a combo that controls every opponent → at least Bracket 4", () => {
+  it("a combo that controls every opponent outside the two-card rule → at least Bracket 4", () => {
     const duplicator = named("Esoteric Duplicator");
     const mindslaver = named("Mindslaver");
     // 1167-5483 as stored.
     const c = combo("1167-5483", [duplicator, mindslaver], {
       tag: "R",
+      relevant: false,
       results: ["You control your opponents on each of their turns", "Lock"],
     });
     const r = assess(list([duplicator, mindslaver]), [c]);
     expect(r.minimum).toBe(4);
     expect(factor(r, "combo:1167-5483")?.sentence).toBe(
-      "Two-card combo: Esoteric Duplicator + Mindslaver (control of every opponent). Commander Spellbook rates that Bracket 4.",
+      "Combo: Esoteric Duplicator + Mindslaver (control of every opponent). Commander Spellbook rates that Bracket 4.",
     );
   });
 });
 
 describe("D4: extra-turn cards (Scryfall Tagger)", () => {
-  it("one extra-turn card → at least Bracket 2, nothing to ask", () => {
+  it("one extra-turn card can be played once or reused, so ask about the plan", () => {
     const r = assess(list([timeWarp]));
-    expect(r.minimum).toBe(2);
-    expect(r.status).toBe("read");
-    expect(r.review).toEqual([]);
+    expect(r.minimum).toBe(1);
+    expect(r.status).toBe("review");
+    expect(r.review).toMatchObject([{ id: "extra-turns:plan-oracle:Time Warp", raisesTo: 4 }]);
     expect(factor(r, "extra-turns")).toEqual({
       id: "extra-turns",
-      sentence: "1 extra-turn card: Time Warp. Bracket 1 expects none.",
+      sentence: "1 extra-turn card: Time Warp. One planned extra turn fits every bracket.",
       cards: [timeWarp.id],
       source: "Community-tagged on Scryfall Tagger",
-      atLeast: 2,
-      change: "Remove Time Warp to fit Bracket 1.",
+      atLeast: 1,
+      change: null,
     });
   });
 
-  it("two or more → at least 2, and whether they chain is your call", () => {
+  it("two or more tagged cards still require intent, even if the turns are separated", () => {
     const r = assess(list([timeWarp, temporal]));
-    expect(r.minimum).toBe(2);
+    expect(r.minimum).toBe(1);
     expect(r.status).toBe("review");
     expect(factor(r, "extra-turns")?.sentence).toBe(
-      "2 extra-turn cards: Temporal Manipulation and Time Warp. Bracket 1 expects none.",
+      "2 extra-turn cards: Temporal Manipulation and Time Warp. One planned extra turn fits every bracket.",
     );
     expect(r.review).toEqual([
       {
-        id: "extra-turns:oracle:Temporal Manipulation+oracle:Time Warp",
-        question: "Do these extra turns chain?",
-        because: "Brackets 2 and 3 expect only a few extra turns, never chained or looped.",
+        id: "extra-turns:plan-oracle:Temporal Manipulation+oracle:Time Warp",
+        question: "Do you plan to take more than one extra turn in a game?",
+        because:
+          "Brackets 1 to 3 expect at most one planned extra turn. Reusing a card counts, even on separate turns.",
         cards: [temporal.id, timeWarp.id],
         source: "Community-tagged on Scryfall Tagger",
         raisesTo: 4,
@@ -454,23 +474,44 @@ describe("D4: extra-turn cards (Scryfall Tagger)", () => {
 describe("D4: the relevant two-card combo (Wizards' text beats Spellbook's leniency)", () => {
   const act = named("Blasphemous Act");
   const repercussion = named("Repercussion");
-  // 2484-4083 as stored: Spellbook rates it C — our read says at least 3.
+  // 2484-4083 as stored: Spellbook rates it C. Planned pairs still need Bracket 4.
   const twoCard = combo("2484-4083", [act, repercussion], {
     tag: "C",
     results: ["Near-infinite damage to all players"],
   });
 
-  it("complete, two cards, no template, relevant → at least Bracket 3 whatever its tag", () => {
-    const r = assess(list([act, repercussion]), [twoCard]);
-    expect(r.minimum).toBe(3);
-    expect(factor(r, "combo:2484-4083")).toEqual({
-      id: "combo:2484-4083",
-      sentence: "Two-card combo: Blasphemous Act + Repercussion. Brackets 1 and 2 expect none.",
-      cards: [act.id, repercussion.id],
-      source: "Commander Spellbook (the combo) and Wizards' brackets (the rule)",
-      atLeast: 3,
-      change: "Remove Blasphemous Act or Repercussion to fit Bracket 2.",
-      combo: "2484-4083",
+  it("asks about the plan regardless of timing, even when Spellbook rated it C", () => {
+    const spec = list([act, repercussion]);
+    const r = assess(spec, [twoCard]);
+    expect(r.minimum).toBe(1);
+    expect(r.review).toEqual([
+      {
+        id: "combo:plan-2484-4083",
+        question: "Do you plan to use this two-card combo?",
+        because:
+          "Blasphemous Act + Repercussion can work together. Planned two-card combos start at Bracket 4, even late in the game.",
+        cards: [act.id, repercussion.id],
+        source: "Commander Spellbook (the combo) and Wizards' brackets (the rule)",
+        raisesTo: 4,
+        answer: null,
+        combo: "2484-4083",
+      },
+    ]);
+    const answer = (value: "yes" | "no") =>
+      assess(spec, [twoCard], {
+        targetLevel: 3,
+        answers: { rulesetVersion: 2, calls: { [r.review[0].id]: value } },
+      });
+    expect(answer("yes")).toMatchObject({
+      minimum: 1,
+      suggested: 4,
+      conflicts: ["combo:plan-2484-4083"],
+    });
+    expect(answer("no")).toMatchObject({
+      minimum: 1,
+      suggested: null,
+      status: "read",
+      conflicts: [],
     });
   });
 
@@ -505,7 +546,7 @@ describe("D4: the relevant two-card combo (Wizards' text beats Spellbook's lenie
     });
   });
 
-  it("your commander doesn't count toward the two", () => {
+  it("a commander and two other cards form a three-card combo", () => {
     const sheoldred = named(
       "Sheoldred, the Apocalypse",
       { type_line: "Legendary Creature — Phyrexian Praetor" },
@@ -522,7 +563,7 @@ describe("D4: the relevant two-card combo (Wizards' text beats Spellbook's lenie
     ]);
     expect(factor(r, "combo:cmd-three")).toMatchObject({
       sentence:
-        "Two-card combo with your commander: Extra Piece + Peer into the Abyss + Sheoldred, the Apocalypse. Brackets 1 and 2 expect none.",
+        "Combo: Extra Piece + Peer into the Abyss + Sheoldred, the Apocalypse. Commander Spellbook rates it Bracket 3.",
       atLeast: 3,
       change: "Remove Extra Piece or Peer into the Abyss to fit Bracket 2.",
     });
@@ -558,7 +599,7 @@ describe("D4: a complete combo's Spellbook tag", () => {
     expect(r.review).toEqual([
       {
         id: "combo:tag-S",
-        question: "Can this combo win or lock the game before turn 6?",
+        question: "Can this combo win or lock the game before turn 7?",
         because: "Piece A + Piece B + Piece C: Commander Spellbook rates it Bracket 3 or 4.",
         cards: [a.id, b.id, c.id],
         source: "Commander Spellbook",
@@ -612,9 +653,9 @@ describe("D4: a complete combo's Spellbook tag", () => {
     });
   });
 
-  it("the highest rule wins: a fast two-card combo reads 4", () => {
+  it("a fast pair of Game Changers has a floor of 3 until the player confirms the combo", () => {
     const oracle = named("Thassa's Oracle", { game_changer: true });
-    const consult = named("Demonic Consultation");
+    const consult = named("Demonic Consultation", { game_changer: true });
     // 742-1295 as stored.
     const r = assess(list([oracle, consult]), [
       combo("742-1295", [oracle, consult], {
@@ -622,11 +663,10 @@ describe("D4: a complete combo's Spellbook tag", () => {
         results: ["Exile your library", "Win the game"],
       }),
     ]);
-    expect(r.minimum).toBe(4);
-    expect(factorIds(r)).toEqual(["combo:742-1295", "game-changers"]);
-    expect(factor(r, "combo:742-1295")?.sentence).toBe(
-      "Two-card combo: Demonic Consultation + Thassa's Oracle. A fast one. Commander Spellbook rates it Bracket 4.",
-    );
+    expect(r.minimum).toBe(3);
+    expect(factorIds(r)).toEqual(["game-changers"]);
+    expect(factor(r, "game-changers")?.cards).toEqual([consult.id, oracle.id]);
+    expect(r.review).toMatchObject([{ id: "combo:plan-742-1295", raisesTo: 4 }]);
   });
 });
 
@@ -644,50 +684,31 @@ describe("D4: a combo that uses your commander", () => {
       results: ["Infinite draw triggers", "Infinite card draw", "Near-infinite damage"],
     });
 
-  it("D11: a commander plus a one-card loop — at least 3, and it may be faster with your commander", () => {
-    const r = assess(list([curiosity], { commanders: [niv] }), [loop("S")]);
-    expect(r.minimum).toBe(3);
-    expect(r.status).toBe("review");
-    expect(factor(r, "combo:1089-2353")).toMatchObject({
-      sentence:
-        "Two-card combo with your commander: Curiosity + Niv-Mizzet, Parun. Brackets 1 and 2 expect none.",
-      change: "Remove Curiosity to fit Bracket 2.",
-    });
-    expect(r.review).toEqual([
-      {
-        id: "combo:1089-2353",
-        question: "Can this combo win or lock the game before turn 6?",
-        because:
-          "Curiosity + Niv-Mizzet, Parun: Commander Spellbook rates it Bracket 3 or 4. It rates combos without knowing your commander. With yours always there, it may be faster.",
-        cards: [curiosity.id, niv.id],
-        source: "Commander Spellbook",
-        raisesTo: 4,
-        answer: null,
-        combo: "1089-2353",
-      },
-    ]);
-  });
+  it.each(["S", "E", "C", "P", "R"])(
+    "the commander and one more piece ask about intent regardless of tag %s",
+    (tag) => {
+      const r = assess(list([curiosity], { commanders: [niv] }), [loop(tag)]);
+      expect(r.minimum).toBe(1);
+      expect(r.status).toBe("review");
+      expect(r.review).toEqual([
+        {
+          id: "combo:plan-1089-2353",
+          question: "Do you plan to use this two-card combo?",
+          because:
+            "Curiosity + Niv-Mizzet, Parun can work together. Planned two-card combos start at Bracket 4, even late in the game.",
+          cards: [curiosity.id, niv.id],
+          source: "Commander Spellbook (the combo) and Wizards' brackets (the rule)",
+          raisesTo: 4,
+          answer: null,
+          combo: "1089-2353",
+        },
+      ]);
+    },
+  );
 
-  it("an E-tagged combo with your commander is a question too", () => {
-    const r = assess(list([curiosity], { commanders: [niv] }), [loop("E")]);
-    expect(r.minimum).toBe(3);
-    expect(r.review[0]?.because).toBe(
-      "Curiosity + Niv-Mizzet, Parun: Commander Spellbook rates combos without knowing your commander. With yours always there, it may be faster.",
-    );
-  });
-
-  it("C, P and R already count it as two-card: nothing to ask", () => {
-    for (const tag of ["C", "P", "R"]) {
-      expect(assess(list([curiosity], { commanders: [niv] }), [loop(tag)]).review).toEqual([]);
-    }
-  });
-
-  it("the same pair with Niv-Mizzet in the 99 asks nothing about a commander", () => {
+  it("the same pair with Niv-Mizzet in the 99 still requires intent", () => {
     const r = assess(list([niv, curiosity]), [loop("E")]);
-    expect(r).toMatchObject({ minimum: 3, review: [] });
-    expect(factor(r, "combo:1089-2353")?.sentence).toBe(
-      "Two-card combo: Curiosity + Niv-Mizzet, Parun. Brackets 1 and 2 expect none.",
-    );
+    expect(r).toMatchObject({ minimum: 1, review: [{ id: "combo:plan-1089-2353", raisesTo: 4 }] });
   });
 });
 
@@ -738,12 +759,13 @@ describe("D4: a combo that needs a template", () => {
         results: ["Infinite colorless mana", "Infinite storm count"],
       }),
     ]);
-    expect(vault.review).toMatchObject([{ raisesTo: 3 }]);
+    expect(vault.minimum).toBe(3);
+    expect(vault.review).toEqual([]);
   });
 });
 
 describe("D4: nothing flagged, legality, drafts, freshness, tutors", () => {
-  it("nothing flagged → 1, read: Exhibition or Core is your intent", () => {
+  it("nothing flagged → 1, read: Exhibition or Battlecruiser is your intent", () => {
     const r = assess(list([]));
     expect(r).toMatchObject({ status: "read", minimum: 1, suggested: null, review: [] });
     expect(r.factors).toEqual([]);
@@ -781,7 +803,7 @@ describe("D4: nothing flagged, legality, drafts, freshness, tutors", () => {
   });
 
   it("tutors and fast mana → nothing", () => {
-    const r = assess(list([diabolic, solRing, manaVault]));
+    const r = assess(list([diabolic, solRing, signet]));
     expect(r).toMatchObject({ status: "read", minimum: 1 });
     expect(r.factors).toEqual([]);
   });
@@ -804,7 +826,7 @@ describe("D4: nothing flagged, legality, drafts, freshness, tutors", () => {
       "Couldn't check mass land denial: Scryfall Tagger's list is switched off.",
       "Couldn't check extra turns: Scryfall Tagger's list hasn't been read yet.",
     ]);
-    expect(r.assumptions.at(-1)).toBe("Game Changers: Wizards' list as of Sep 20, 2026.");
+    expect(r.assumptions.at(-1)).toBe("Scryfall last checked Game Changers on Sep 20, 2026.");
   });
 
   it("no freshness at all → every feed reads Couldn't check", () => {
@@ -836,11 +858,8 @@ describe("D4: each change names what would lower it", () => {
     const r = assess(list([], { commanders: [partnerA, partnerB] }), [
       combo("partners", [partnerA, partnerB], { tag: "R" }),
     ]);
-    expect(factor(r, "combo:partners")).toMatchObject({
-      sentence:
-        "Two-card combo with your commander: Partner A + Partner B. A fast one. Commander Spellbook rates it Bracket 4.",
-      change: null,
-    });
+    expect(r.review).toMatchObject([{ id: "combo:plan-partners", raisesTo: 4 }]);
+    expect(factorIds(r)).toEqual([]);
   });
 });
 
@@ -848,7 +867,7 @@ describe("D4: each change names what would lower it", () => {
 
 describe("answers only raise the read", () => {
   const answers = (play: Record<string, string>, calls: Record<string, string> = {}) =>
-    ({ rulesetVersion: 1, play, calls }) as BracketInput<MtgAttrs>["answers"];
+    ({ rulesetVersion: 2, play, calls }) as BracketInput<MtgAttrs>["answers"];
 
   it("How it plays: theme first → 1, not theme first → 2, quality → 3, fast → 4, cEDH → 5", () => {
     const spec = list([]);
@@ -869,24 +888,24 @@ describe("answers only raise the read", () => {
 
   it("a your-call question: yes raises to its level, no settles it", () => {
     const spec = list([timeWarp, temporal]);
-    const id = "extra-turns:oracle:Temporal Manipulation+oracle:Time Warp";
+    const id = "extra-turns:plan-oracle:Temporal Manipulation+oracle:Time Warp";
     const yes = assess(spec, [], { answers: answers({}, { [id]: "yes" }) });
-    expect(yes).toMatchObject({ minimum: 2, suggested: 4, status: "read" });
+    expect(yes).toMatchObject({ minimum: 1, suggested: 4, status: "read" });
     expect(yes.review[0].answer).toBe("yes");
     const no = assess(spec, [], { answers: answers({}, { [id]: "no" }) });
-    expect(no).toMatchObject({ minimum: 2, suggested: 2, status: "read" });
+    expect(no).toMatchObject({ minimum: 1, suggested: null, status: "read" });
     const unsure = assess(spec, [], { answers: answers({}, { [id]: "unsure" }) });
     expect(unsure).toMatchObject({ suggested: null, status: "review" });
   });
 
   it("an answer that already reaches a question's level settles it", () => {
-    const r = assess(list([liliana]), [], { answers: answers({ fast: "yes" }) });
-    expect(r).toMatchObject({ minimum: 1, suggested: 4, status: "read" });
+    const r = assess(list([liliana]), [], { answers: answers({ unlimited: "yes" }) });
+    expect(r).toMatchObject({ minimum: 1, suggested: 5, status: "read" });
   });
 
   it("D11: a new rules version flags the answers and still applies them", () => {
     const r = assess(list([]), [], {
-      answers: { rulesetVersion: 0, play: { quality: "yes" } },
+      answers: { rulesetVersion: 1, play: { quality: "yes" } },
     });
     expect(r).toMatchObject({ answersStale: true, suggested: 3 });
     expect(assess(list([]), [], { answers: answers({ quality: "yes" }) }).answersStale).toBe(false);
@@ -941,11 +960,17 @@ describe("D11: the review's test cases, in our words", () => {
     expect(assess(list([rhystic, rift, tithe, breach])).minimum).toBe(4);
   });
 
-  it("a tuned list with no Game Changers reads 1–2, never Core by count alone, and How it plays can raise it", () => {
-    const r = assess(list([diabolic, solRing, manaVault]));
+  it("a tuned list with no Game Changers reads 1–2, never Battlecruiser by count alone, and How it plays can raise it", () => {
+    const r = assess(list([diabolic, solRing, signet]));
     expect(r).toMatchObject({ status: "read", minimum: 1, suggested: null });
-    expect(MTG_BRACKET_QUESTIONS.map((q) => q.key)).toEqual(["theme", "quality", "fast", "cedh"]);
-    const tuned = assess(list([diabolic, solRing, manaVault]), [], {
+    expect(MTG_BRACKET_QUESTIONS.map((q) => q.key)).toEqual([
+      "theme",
+      "quality",
+      "fast",
+      "unlimited",
+      "cedh",
+    ]);
+    const tuned = assess(list([diabolic, solRing, signet]), [], {
       answers: { rulesetVersion: 1, play: { quality: "yes", fast: "yes" } },
     });
     expect(tuned.suggested).toBe(4);
@@ -975,20 +1000,36 @@ describe("D11: the review's test cases, in our words", () => {
 describe("combo facts are re-checked against the list", () => {
   it("a combo whose pieces left the list doesn't count, and a repeated key counts once", () => {
     const oracle = named("Thassa's Oracle", { game_changer: true });
-    const consult = named("Demonic Consultation");
+    const consult = named("Demonic Consultation", { game_changer: true });
     const c = combo("742-1295", [oracle, consult], { tag: "R" });
     const gone = assess(list([oracle]), [c]);
     expect(factorIds(gone)).toEqual(["game-changers"]);
     const twice = assess(list([oracle, consult]), [c, c]);
-    expect(factorIds(twice).filter((id) => id.startsWith("combo:"))).toEqual(["combo:742-1295"]);
+    expect(twice.review.map((q) => q.id)).toEqual(["combo:plan-742-1295"]);
   });
 });
 
 // --- Freshness ---------------------------------------------------------------------------
 
 describe("mtgBracketFreshness", () => {
-  it("reads the 2026-10-02 dispatch's runs as all ok", () => {
+  it("reads successful runs matching the reviewed list as ok", () => {
     expect(mtgBracketFreshness([scryfallRun(), spellbookRun()], READ_AT)).toEqual(FRESH);
+  });
+
+  it("marks even recent changes to membership or categories as unreviewed", () => {
+    for (const game_changers of [
+      { count: 53, md5: "38ff92800a67529ee6b9fa81f4203033" },
+      { ...BRACKET_RULESET.gameChangers, category_mismatches: 1 },
+    ]) {
+      const freshness = mtgBracketFreshness(
+        [scryfallRun({ game_changers }), spellbookRun()],
+        READ_AT,
+      );
+      expect(freshness.feeds.gameChangers.state).toBe("unreviewed");
+      const r = assess(list([rhystic]), [], { freshness });
+      expect(r).toMatchObject({ status: "unavailable", minimum: 3 });
+      expect(factor(r, "unchecked:gameChangers")?.sentence).toContain("need review");
+    }
   });
 
   it("a feed older than seven days is stale; exactly seven is not", () => {
@@ -1048,13 +1089,13 @@ describe("mtgBracketFreshness", () => {
 describe("assumptions (WAVE4 D5's fixed text, the date from ingest)", () => {
   it("say what the read can't see", () => {
     expect(assess(list([])).assumptions).toEqual([
-      "Reads the card list only. It can't see how fast your deck wins. Wizards expects games to last at least 9, 8, 6 and 4 turns at Brackets 1 to 4.",
-      "A combo counts as fast when it needs 4 mana or less to assemble (Commander Spellbook).",
-      "Your commander counts as always available.",
-      "Tutors and fast mana don't change the read. Wizards dropped tutor limits in October 2025.",
-      "Land-denial and extra-turn lists are Scryfall community tags, not Wizards lists.",
+      "Reads the card list only. It can't see how fast your deck wins. Wizards suggests about 9, 8, 7 and 5 setup turns for Brackets 1 to 4, respectively.",
+      "Commander Spellbook ratings estimate combo strength. Your table decides how to handle exceptions.",
+      "A commander counts as a piece of a two-card combo. We ask about your plans because accidental combos can happen.",
+      "Only Game Changers in the Permanent Fast Mana category count toward its limit. Sol Ring is outside that list. There is no separate tutor limit.",
+      "Scryfall community tags identify potential land denial and extra turns.",
       "Combos no EDHREC deck has played aren't checked.",
-      "Game Changers: Wizards' list as of Oct 2, 2026.",
+      "Scryfall last checked Game Changers on Oct 2, 2026.",
     ]);
   });
 });
@@ -1081,7 +1122,9 @@ describe("copy guard (WAVE4 D0)", () => {
     const combos = [
       combo("ld", [a, b], { results: ["Mass Land Denial"] }),
       combo("turns", [a, b], { results: ["Infinite turns"] }),
-      combo("control", [a, b], { results: ["You control your opponents on each of their turns"] }),
+      combo("control", [a, b, c], {
+        results: ["You control your opponents on each of their turns"],
+      }),
       ...["R", "S", "P", "O", "C", "E"].map((tag) =>
         combo(`t-${tag}`, [a, b, c], { tag, relevant: false }),
       ),
@@ -1124,12 +1167,12 @@ describe("copy guard (WAVE4 D0)", () => {
     expect(strings.length).toBeGreaterThan(100);
     for (const expected of [
       "Couldn't check",
-      "Do these extra turns chain?",
+      "Do you plan to take more than one extra turn in a game?",
       "Does it deny lands the way Armageddon does?",
       "Does your deck have the rest of this combo?",
       "Does this combo win or lock the game in your deck?",
-      "Can this combo win or lock the game before turn 6?",
-      "Two-card combo with your commander",
+      "Can this combo win or lock the game before turn 7?",
+      "Do you plan to use this two-card combo?",
       "control of every opponent",
     ]) {
       expect(strings.some((str) => str.includes(expected))).toBe(true);

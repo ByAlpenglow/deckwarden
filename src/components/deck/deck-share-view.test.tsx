@@ -823,7 +823,7 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
     v: 1,
     targetLevel: 3,
     exceptions: "one thematic Game Changer — ask me",
-    answers: { rulesetVersion: 1, play: { fast: "no" } },
+    answers: { rulesetVersion: 2, play: { fast: "no" } },
   };
   const visitorRow = (header: HTMLElement) =>
     [
@@ -843,7 +843,7 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
     render(<DeckShareView deck={{ ...deck, goals }} cards={gcCards} bracketFacts={SERVER} />);
     const header = screen.getByRole("banner");
     const line = header.querySelector<HTMLElement>("[data-slot=bracket-line]")!;
-    expect(line.textContent).toBe("Played as Bracket 3 (Upgraded) · the cards say at least 3 Why?");
+    expect(line.textContent).toBe("Played as Bracket 3 (Clash) · the cards say at least 3 Why?");
     // The editor's order: the Warden's line, then the bracket line.
     const warden = within(header).getByTitle("Legal Commander deck");
     expect(warden.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -858,7 +858,7 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
       "Land denial / extra turns (Scryfall Tagger): none",
       // BRACKET-SPEED: the speed line, numbers anyone holding the list can check.
       "Speed (Scryfall Tagger roles): 0 fast mana, 0 tutors, average mana value 2.02, 36 lands",
-      "Pace (owner): doesn't usually win before turn 6",
+      "Pace (owner): doesn't usually win before turn 7",
       "Exceptions (owner): one thematic Game Changer — ask me",
     ]);
     // Card names preview and open the card's page.
@@ -915,12 +915,12 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
     });
     expect(writeText.mock.calls[0][0].split("\n")).toEqual([
       "Atraxa Superfriends · Commander",
-      "Played as Bracket 3 (Upgraded) · the cards say at least 3 (checked Oct 5, 2026)",
+      "Played as Bracket 3 (Clash) · the cards say at least 3 (checked Oct 5, 2026)",
       "Game Changers (Wizards' list): Cyclonic Rift, Rhystic Study",
       "Combos (Commander Spellbook): none found",
       "Land denial / extra turns (Scryfall Tagger): none",
       "Speed (Scryfall Tagger roles): 0 fast mana, 0 tutors, average mana value 2.02, 36 lands",
-      "Pace (owner): doesn't usually win before turn 6",
+      "Pace (owner): doesn't usually win before turn 7",
       "Exceptions (owner): one thematic Game Changer — ask me",
       "Reads the card list only; combos via Commander Spellbook.",
       `${window.location.origin}/d/uwvrnv2pv4t6`,
@@ -1054,7 +1054,10 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
       <DeckShareView
         deck={{
           ...deck,
-          goals: { v: 1, answers: { rulesetVersion: 1, calls: { [chainId]: "no" } } },
+          goals: {
+            v: 1,
+            answers: { rulesetVersion: 2, play: { theme: "no" }, calls: { [chainId]: "no" } },
+          },
         }}
         cards={turnCards}
         bracketFacts={SERVER}
@@ -1075,7 +1078,7 @@ describe("DeckShareView — at the table (Y5, WAVE4 D6)", () => {
     const speed = sheet.querySelector<HTMLElement>("[data-slot=bracket-speed]")!;
     expect(within(speed).getByRole("heading", { name: "How fast it looks" })).toBeTruthy();
     expect([...speed.querySelectorAll("[data-speed]")].map((el) => el.textContent)).toEqual([
-      "Fast mana: 0 (mana sources costing 1 or less)",
+      "Fast mana: 0 (mana sources costing 1 or less, separate from the Permanent Fast Mana limit)",
       "Tutors: 0 (cards that search for other cards, land tutors aside)",
       "Curve: average mana value 2.06, 0 lands",
     ]);

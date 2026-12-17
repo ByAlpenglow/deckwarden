@@ -123,10 +123,10 @@ describe("tableBracket — the editor's read, in the table's voice", () => {
       progress: addMorePhrase(deckProgress(l.entries, COMMANDER).toGo),
     };
     expect(brackets.line(t.read, ownerCtx)).toBe(
-      "Your target: Bracket 2 · the cards say at least 3",
+      "Your target: Bracket 2 · the cards say 3 or 4, one combo is your call",
     );
     expect(brackets.line(t.read, t.ctx)).toBe(
-      "Played as Bracket 2 (Core) · the cards say at least 3",
+      "Played as Bracket 2 (Battlecruiser) · the cards say 3 or 4, one combo is the owner's call",
     );
   });
 
@@ -277,7 +277,7 @@ describe("Copy for the table — D6's text", () => {
       tableText({
         deckName: "Sram — Budget Armory",
         formatLabel: COMMANDER.label,
-        line: "Bracket 1 to 2 · nothing here goes past Core",
+        line: "Bracket 1 to 2 · nothing here goes past Battlecruiser",
         checkedAt: at,
         timeZone,
         lines: [],
@@ -287,9 +287,11 @@ describe("Copy for the table — D6's text", () => {
         url,
       }).split("\n")[1];
     expect(second("America/Chicago")).toBe(
-      "Bracket 1 to 2 · nothing here goes past Core (checked Oct 9, 2026)",
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser (checked Oct 9, 2026)",
     );
-    expect(second()).toBe("Bracket 1 to 2 · nothing here goes past Core (checked Oct 10, 2026)");
+    expect(second()).toBe(
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser (checked Oct 10, 2026)",
+    );
   });
 
   it("the fixture, line for line, every source named", () => {
@@ -301,13 +303,13 @@ describe("Copy for the table — D6's text", () => {
     });
     expect(text.split("\n")).toEqual([
       "Atraxa Superfriends · Commander",
-      "Played as Bracket 3 (Upgraded) · the cards say at least 3 (checked Oct 5, 2026)",
+      "Played as Bracket 3 (Clash) · the cards say at least 3 (checked Oct 5, 2026)",
       "Game Changers (Wizards' list): Cyclonic Rift, Rhystic Study",
       "Combos (Commander Spellbook): none found",
       "Land denial / extra turns (Scryfall Tagger): none",
       // BRACKET-SPEED: the speed line after the evidence rows, before the owner's.
       "Speed (Scryfall Tagger roles): 0 fast mana, 0 tutors, average mana value 3.41, 36 lands",
-      "Pace (owner): doesn't usually win before turn 6",
+      "Pace (owner): doesn't usually win before turn 7",
       "Exceptions (owner): one thematic Game Changer — ask me",
       "Reads the card list only; combos via Commander Spellbook.",
       url,
@@ -318,7 +320,7 @@ describe("Copy for the table — D6's text", () => {
     const text = copied(list([]), null);
     expect(text.split("\n")).toEqual([
       "Atraxa Superfriends · Commander",
-      "Bracket 1 to 2 · nothing here goes past Core (checked Oct 5, 2026)",
+      "Bracket 1 to 2 · nothing here goes past Battlecruiser (checked Oct 5, 2026)",
       "Game Changers (Wizards' list): none",
       "Combos (Commander Spellbook): none found",
       "Land denial / extra turns (Scryfall Tagger): none",
@@ -334,9 +336,14 @@ describe("Copy for the table — D6's text", () => {
     const chain = table(l, null, [kikiCombo]).read.review.find((q) =>
       q.id.startsWith("extra-turns:"),
     )!;
-    const t = table(l, { v: 1, answers: { rulesetVersion: v, calls: { [chain.id]: "no" } } }, [
-      kikiCombo,
-    ]);
+    const t = table(
+      l,
+      {
+        v: 1,
+        answers: { rulesetVersion: v, calls: { [chain.id]: "no", "combo:plan-618-1537": "yes" } },
+      },
+      [kikiCombo],
+    );
     const lines = tableSummary(brackets, t.read, t.goals, l.cards, t.speed);
     const text = tableText({
       deckName: "Kiki Combo",
@@ -349,7 +356,7 @@ describe("Copy for the table — D6's text", () => {
       note: brackets.tableNote,
       url,
     }).split("\n");
-    expect(text[1]).toBe("Bracket 3 (Upgraded) · from the cards and the owner's answers");
+    expect(text[1]).toBe("Bracket 4 (High-Power) · from the cards and the owner's answers");
     expect(text).toContain(
       "Combos (Commander Spellbook): Kiki-Jiki, Mirror Breaker + Zealous Conscripts",
     );
@@ -357,7 +364,7 @@ describe("Copy for the table — D6's text", () => {
       "Land denial / extra turns (Scryfall Tagger): Temporal Manipulation, Time Warp",
     );
     expect(text).toContain(
-      "Owner's call: Do these extra turns chain? No: Temporal Manipulation, Time Warp",
+      "Owner's call: Do you plan to take more than one extra turn in a game? No: Temporal Manipulation, Time Warp",
     );
     expect(text).toContain("Plan (owner): Copy creatures forever.");
     expect(text.join("\n")).not.toContain("Second paragraph");

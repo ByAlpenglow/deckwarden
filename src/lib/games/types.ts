@@ -692,8 +692,8 @@ export interface IngestRunFacts {
 
 /** How usable one evidence feed is, as the adapter judges it from the runs. */
 export interface FeedFreshness {
-  /** ok = usable · stale = not refreshed within the adapter's window · missing = never recorded · off = switched off */
-  state: "ok" | "stale" | "missing" | "off";
+  /** ok = usable · stale = not refreshed within the adapter's window · missing = never recorded · off = switched off · unreviewed = new source data differs from the ruleset */
+  state: "ok" | "stale" | "missing" | "off" | "unreviewed";
   /** When the feed last refreshed (ISO date-time); null when missing or off. */
   asOf: string | null;
 }
@@ -973,7 +973,7 @@ export interface BracketsMeta<A = Record<string, unknown>> {
   /**
    * "How it plays" — the questions whose answers raise `suggested`, by key.
    * `table` (Y5) says a yes or a no to the pod, under its own label: "Pace
-   * (owner): doesn't usually win before turn 6".
+   * (owner): doesn't usually win before turn 7".
    */
   questions: readonly {
     key: string;
@@ -994,7 +994,7 @@ export interface BracketsMeta<A = Record<string, unknown>> {
   assess(input: BracketInput<A>): BracketRead;
   /**
    * Pure: the read in one line (Y4a, WAVE4 D5) — "At least Bracket 3
-   * (Upgraded)", "Bracket 3 or 4 · one combo is your call", "Bracket: add 34
+   * (Clash)", "Bracket 3 or 4 · one combo is your call", "Bracket: add 34
    * more cards · 1 Game Changer so far". The adapter's words, like the read's
    * sentences; core adds "Why?" and its own lines while the combo facts load
    * or fail.
@@ -1143,6 +1143,8 @@ export interface BracketGuideLevel {
  * declared flag (core's loader), the revision from the reviewed ruleset.
  */
 export interface BracketGuideList {
+  /** Optional reviewed category for a flagged identity, by external key. */
+  category?(externalKey: string): string | undefined;
   /** "Game Changers". */
   label: string;
   /** The attrs flag that marks a card on the list (one of `flagPaths`), loaded by containment: `{ [path]: true }`. */
@@ -1182,7 +1184,7 @@ export interface BracketSpeedRow {
   id: string;
   label: string;
   value: string;
-  /** "mana sources costing 1 or less" — what the label counts; absent when the label says it. */
+  /** "mana sources costing 1 or less, separate from the Permanent Fast Mana limit" — what the label counts; absent when the label says it. */
   meaning?: string;
 }
 

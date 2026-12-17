@@ -5,7 +5,7 @@
  * a reviewed rules change moves the page with the read; and Wizards' Game
  * Changers as the list the read counts (the flag the nightly writes, the
  * feed that dates it, the revision the pin was reviewed against). The read's
- * own assumption lines and what puts a read past Core belong to
+ * own assumption lines and what puts a read past Battlecruiser belong to
  * ./brackets.ts (they share its sentences and its factor ids), which joins
  * them to these as `mtgBrackets.guide`.
  *
@@ -16,13 +16,9 @@
  * (bracket-guide.test.ts guards them).
  */
 import type { BracketGuideLevel, BracketGuideMeta } from "../types";
+import { gameChangerCategory } from "./game-changers";
 import { MTG_UNFLAGGED } from "./bracket-line";
-import {
-  BRACKET_RULESET,
-  type BracketLevel,
-  type ExtraTurnRule,
-  type TwoCardComboRule,
-} from "./bracket-ruleset";
+import { BRACKET_RULESET, type BracketLevel } from "./bracket-ruleset";
 
 const LEVELS: readonly BracketLevel[] = BRACKET_RULESET.levels;
 
@@ -50,44 +46,37 @@ function bracketsPhrase(levels: readonly number[]): string {
 /** The row labels, in the order every level shows them. */
 export const MTG_GUIDE_ROWS = {
   gameChangers: "Game Changers",
+  permanentFastMana: "Permanent Fast Mana",
   landDenial: "Mass land denial",
   extraTurns: "Extra turns",
   twoCardCombos: "Two-card combos",
-  turns: "Games last",
+  turns: "Setup before a loss",
 } as const;
-
-const EXTRA_TURNS: Record<ExtraTurnRule, string> = {
-  none: "None",
-  few: "A few, never chained or looped",
-  any: "No limit",
-};
 
 function gameChangersValue(n: number | null): string {
   if (n === null) return "No limit";
   return n === 0 ? "None" : `Up to ${numberWord(n)}`;
 }
 
-/** "late" is "none early in the game": before the level's own turn line, the read's yardstick for early. */
-function twoCardValue(rule: TwoCardComboRule, turns: number | null): string {
-  if (rule === "none") return "None";
-  if (rule === "any") return "No limit";
-  return turns === null ? "None early in the game" : `None before turn ${turns}`;
-}
-
-function turnsValue(turns: number | null): string {
-  return turns === null ? "Any number of turns" : `At least ${turns} turns`;
-}
-
-/** Each level's rows, straight off the reviewed table. */
 export function mtgGuideLevels(levels: readonly BracketLevel[] = LEVELS): BracketGuideLevel[] {
   return levels.map((l) => ({
     level: l.level,
     rows: [
       { label: MTG_GUIDE_ROWS.gameChangers, value: gameChangersValue(l.gameChangers) },
+      { label: MTG_GUIDE_ROWS.permanentFastMana, value: gameChangersValue(l.permanentFastMana) },
       { label: MTG_GUIDE_ROWS.landDenial, value: l.landDenial ? "Allowed" : "None" },
-      { label: MTG_GUIDE_ROWS.extraTurns, value: EXTRA_TURNS[l.extraTurns] },
-      { label: MTG_GUIDE_ROWS.twoCardCombos, value: twoCardValue(l.twoCardCombos, l.turns) },
-      { label: MTG_GUIDE_ROWS.turns, value: turnsValue(l.turns) },
+      {
+        label: MTG_GUIDE_ROWS.extraTurns,
+        value: l.extraTurns === "one" ? "Plan for at most one" : "No limit",
+      },
+      {
+        label: MTG_GUIDE_ROWS.twoCardCombos,
+        value: l.twoCardCombos === "none" ? "None planned" : "No limit",
+      },
+      {
+        label: MTG_GUIDE_ROWS.turns,
+        value: l.turns === null ? "No expectation" : `About ${l.turns} turns`,
+      },
     ],
   }));
 }
@@ -95,7 +84,7 @@ export function mtgGuideLevels(levels: readonly BracketLevel[] = LEVELS): Bracke
 /**
  * What the levels allow of the Game Changers, one sentence, the levels that
  * allow the same grouped: "Brackets 1 and 2 allow none, Bracket 3 up to
- * three, Brackets 4 and 5 any number."
+ * three, Bracket 4 up to six, Bracket 5 any number."
  */
 export function mtgGameChangerAllowance(levels: readonly BracketLevel[] = LEVELS): string {
   const runs: { levels: number[]; allows: number | null }[] = [];
@@ -116,9 +105,9 @@ export function mtgGameChangerAllowance(levels: readonly BracketLevel[] = LEVELS
 /**
  * Under the levels: a list with none of the cards they name reads the
  * unflagged pair (the line's "Bracket 1 to 2 · nothing here goes past
- * Core"), and only the player can say which of the two it is.
+ * Battlecruiser"), and only the player can say which of the two it is.
  */
-export const MTG_GUIDE_LEVELS_NOTE = `With none of these cards, a list reads Bracket ${MTG_UNFLAGGED.range}: ${MTG_UNFLAGGED.low.name} and ${MTG_UNFLAGGED.top.name} then differ only by intent, which the cards can't show.`;
+export const MTG_GUIDE_LEVELS_NOTE = `A list can fit Brackets ${MTG_UNFLAGGED.range}. ${MTG_UNFLAGGED.low.name} puts theme first. ${MTG_UNFLAGGED.top.name} favors a focused plan that develops over several turns.`;
 
 /** The guide's data half; ./brackets.ts adds `assumptions` and `reasons`. */
 export const MTG_BRACKET_GUIDE: Omit<BracketGuideMeta, "assumptions" | "reasons"> = {
@@ -127,6 +116,7 @@ export const MTG_BRACKET_GUIDE: Omit<BracketGuideMeta, "assumptions" | "reasons"
   levelsNote: MTG_GUIDE_LEVELS_NOTE,
   list: {
     label: "Game Changers",
+    category: gameChangerCategory,
     // The flag scryfall-map.ts writes (sparse, true only); the read's first flag path.
     path: ["game_changer"],
     feed: "gameChangers",

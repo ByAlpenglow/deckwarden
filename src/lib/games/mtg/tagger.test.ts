@@ -107,7 +107,7 @@ function inputs(over: Partial<TaggerInputs> = {}): TaggerInputs {
 }
 
 describe("parseTaggerOverrides", () => {
-  it("parses the real in-repo file: the reviewed 42 clear / 69 edge split", () => {
+  it("parses the real in-repo file: the reviewed 45 clear / 75 edge split", () => {
     const raw = JSON.parse(
       readFileSync(path.join(process.cwd(), "data/mtg/tagger-overrides.json"), "utf8"),
     ) as unknown;
@@ -115,8 +115,8 @@ describe("parseTaggerOverrides", () => {
     expect(o.flags.mld.tag).toEqual({ id: MLD_TAG, slug: "mass-land-denial" });
     expect(o.flags.extra_turn.tag).toEqual({ id: TURN_TAG, slug: "extra-turn" });
     expect(o.flags.mld.enabled && o.flags.extra_turn.enabled).toBe(true);
-    expect(Object.keys(o.flags.mld.clear)).toHaveLength(42);
-    expect(Object.keys(o.flags.mld.edge)).toHaveLength(69);
+    expect(Object.keys(o.flags.mld.clear)).toHaveLength(45);
+    expect(Object.keys(o.flags.mld.edge)).toHaveLength(75);
     expect(Object.values(o.flags.mld.disabledCards).map((n) => n.split(" — ")[0])).toEqual([
       "Dovin Baan Emblem",
     ]);
@@ -127,9 +127,14 @@ describe("parseTaggerOverrides", () => {
       "Eon Frolicker",
       "Perch Protection",
     ]);
-    expect(overrideOracleIds(o)).toHaveLength(115);
+    expect(overrideOracleIds(o)).toHaveLength(124);
     // Wizards' five examples read clear; the prompt's named edges read edge.
     const clearNames = Object.values(o.flags.mld.clear);
+    expect(clearNames).toEqual(
+      expect.arrayContaining(["Destructive Force", "Hall of Gemstone", "Sway of the Stars"]),
+    );
+    expect(o.flags.mld.edge["3a3cec13-4766-40d2-88e0-41bcdd5249e9"]).toContain("Burning of Xinye");
+    expect(o.flags.mld.edge["539d7c1a-b5e9-4204-9109-ddb2e8dec168"]).toContain("Pox");
     for (const name of ["Armageddon", "Ruination", "Sunder", "Winter Orb", "Blood Moon"]) {
       expect(clearNames).toContain(name);
     }

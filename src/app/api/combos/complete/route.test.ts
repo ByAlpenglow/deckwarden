@@ -76,7 +76,7 @@ const runRows = [
     271,
     SCRYFALL_AT,
     {
-      game_changers: { count: 53, md5: "38ff92800a67529ee6b9fa81f4203033" },
+      game_changers: { count: 59, md5: "9536d57135677ee7843e04145c3c185a", category_mismatches: 0 },
       tagger: { status: { mld: "fresh", extra_turn: "fresh" } },
     },
   ],

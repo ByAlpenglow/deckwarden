@@ -86,7 +86,7 @@ function readOf(ranked: readonly Recommendation[]): GoalsRead {
       review: [],
       blockedBy: [],
       conflicts: [],
-      ruleset: { version: 1, asOf: "2026-02-09" },
+      ruleset: { version: 1, asOf: "2026-12-14" },
       answersStale: false,
     },
     candidates: new Map(
@@ -328,14 +328,16 @@ describe("WAVE4 E's acceptance — budget All, target 2 (the Magic adapter)", ()
     expect(out.kept.map((r) => r.name)).toEqual(staples.map((s) => s.name));
     expect(out.hidden.map((r) => r.conflicts.map((c) => c.why))).toEqual([
       ["A Game Changer (Wizards' list). Your Bracket 2 target allows none"],
-      ["Mass land denial. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)"],
-      ["A second extra-turn card. Brackets 2 and 3 avoid chaining extra turns (Scryfall Tagger)"],
+      ["Mass land denial. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)"],
+      [
+        "A second extra-turn card. Brackets 1 to 3 expect at most one planned extra turn (Scryfall Tagger)",
+      ],
       ["A Game Changer (Wizards' list). Your Bracket 2 target allows none"],
       [
-        "Completes a two-card combo. Wizards expects none at Brackets 1 and 2 (Commander Spellbook)",
+        "Completes a two-card combo. Planned combos of this kind start at Bracket 4 (Commander Spellbook)",
       ],
       [
-        "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 3 (Scryfall Tagger)",
+        "Possible mass land denial, your call. Wizards expects none at Brackets 1 to 4 (Scryfall Tagger)",
       ],
       ["Completes a combo that alone makes a deck at least Bracket 4 (Commander Spellbook)"],
     ]);
@@ -357,9 +359,13 @@ describe("WAVE4 E's acceptance — budget All, target 2 (the Magic adapter)", ()
     expect(out.kept.slice(7).every((r) => r.conflicts.length === 0)).toBe(true);
   });
 
-  it("at target 4 only what's above 4 hides — here nothing", () => {
+  it("target 4 still filters clear and possible mass land denial, while target 5 allows both", () => {
     const out = run(4);
-    expect(out.hidden).toEqual([]);
+    expect(out.hidden.map((h) => h.conflicts.map((c) => c.rule))).toEqual([
+      ["land-denial"],
+      ["land-denial"],
+    ]);
+    expect(run(5).hidden).toEqual([]);
     expect(out.flagged).toBe(0);
   });
 });

@@ -68,9 +68,10 @@ function facts(freshness: BracketFreshness | null = FRESH): PreconBracketFacts {
 const RIFT = "22222222-2222-4222-8222-222222222222";
 const RHYSTIC = "11111111-1111-4111-8111-111111111111";
 const LIST: BracketListCard[] = [
-  { id: RIFT, name: "Cyclonic Rift", image: null },
+  { id: RIFT, name: "Cyclonic Rift", category: "Disruption", image: null },
   {
     id: RHYSTIC,
+    category: "Resource Advantage",
     name: "Rhystic Study",
     image: "https://cards.scryfall.io/small/front/a/b/abcdef12-3456-4789-8abc-def123456789.jpg",
   },
@@ -130,39 +131,53 @@ describe("/brackets: the five levels", () => {
     const lines = blocks(html);
     for (const name of [
       "Bracket 1 (Exhibition)",
-      "Bracket 2 (Core)",
-      "Bracket 3 (Upgraded)",
-      "Bracket 4 (Optimized)",
-      "Bracket 5 (cEDH)",
+      "Bracket 2 (Battlecruiser)",
+      "Bracket 3 (Clash)",
+      "Bracket 4 (High-Power)",
+      "Bracket 5 (Unlimited)",
     ]) {
       expect(lines).toContain(name);
     }
     const three = levelCard(html, 3);
     expect(blocks(`<main>${three}</main>`)).toEqual([
-      "Bracket 3 (Upgraded)",
+      "Bracket 3 (Clash)",
       "Game Changers",
       "Up to three",
+      "Permanent Fast Mana",
+      "None",
       "Mass land denial",
       "None",
       "Extra turns",
-      "A few, never chained or looped",
+      "Plan for at most one",
       "Two-card combos",
-      "None before turn 6",
-      "Games last",
-      "At least 6 turns",
+      "None planned",
+      "Setup before a loss",
+      "About 7 turns",
     ]);
     expect(lines).toContain(
-      "With none of these cards, a list reads Bracket 1 to 2: Exhibition and Core then differ only by intent, which the cards can't show.",
+      "A list can fit Brackets 1 to 2. Exhibition puts theme first. Battlecruiser favors a focused plan that develops over several turns.",
     );
     // Wizards' page with the rules' own date.
     expect(html).toContain('href="https://magic.wizards.com/en/formats/commander#brackets"');
     expect(lines).toContain(
-      "From Wizards' Commander Brackets as of Nov 5, 2025, the rules the read applies.",
+      "From Wizards' Commander Brackets as of Dec 14, 2026. The setup times are estimates. Unlimited includes cEDH and other decks built without bracket limits.",
     );
   });
 });
 
 describe("/brackets: the Game Changers", () => {
+  it("separates bracket categories from Commander legality and links both announcements", async () => {
+    const html = await render();
+    expect(blocks(html)).toEqual(
+      expect.arrayContaining(["Disruption (1)", "Resource Advantage (1)"]),
+    );
+    expect(html).toContain("Griselbrand and Sylvan Primordial");
+    expect(html).toContain("is banned only as a companion");
+    expect(html).toContain("https://magic.wizards.com/en/banned-restricted-list");
+    expect(html).toContain("commander-banned-and-restricted-december-14-2026");
+    expect(html).toContain("commander-brackets-beta-update-december-14-2026");
+  });
+
   it("the loader's cards, each linking its card page, the count found, the revision and the last check", async () => {
     const html = await render();
     const links = [...html.matchAll(/data-slot="list-card"><a[^>]*href="([^"]+)"/g)].map(
@@ -176,10 +191,10 @@ describe("/brackets: the Game Changers", () => {
       /<img[^>]*src="https:\/\/cards\.scryfall\.io\/small\/front\/a\/b\/abcdef12-3456-4789-8abc-def123456789\.jpg"[^>]*loading="lazy"/,
     );
     expect(lines).toContain(
-      "Brackets 1 and 2 allow none, Bracket 3 up to three, Brackets 4 and 5 any number.",
+      "Brackets 1 and 2 allow none, Bracket 3 up to three, Bracket 4 up to six, Bracket 5 any number.",
     );
     expect(lines).toContain(
-      "Wizards' list as of Feb 9, 2026 named 53 cards. Scryfall flagged these 2 cards at the last check, Oct 20, 2026.",
+      "Wizards' list as of Dec 14, 2026 named 59 cards. Scryfall flagged these 2 cards at the last check, Oct 20, 2026.",
     );
     expect(html).toContain('href="https://magic.wizards.com/en/formats/commander#gamechangers"');
     expect(loadBracketListCards).toHaveBeenCalled();
@@ -191,13 +206,13 @@ describe("/brackets: the Game Changers", () => {
     try {
       const stale = blocks(await render());
       expect(stale).toContain(
-        "Wizards' list as of Feb 9, 2026 named 53 cards. Scryfall flagged these 2 cards at the last check, Oct 1, 2026. That check is out of date, so the list may have changed since.",
+        "Wizards' list as of Dec 14, 2026 named 59 cards. Scryfall flagged these 2 cards at the last check, Oct 1, 2026. That check is out of date, so the list may have changed since.",
       );
       expect(names(await render())).toHaveLength(2);
       factsNow = facts(fresh({ state: "missing", asOf: null }));
       const missing = blocks(await render());
       expect(missing).toContain(
-        "Wizards' list as of Feb 9, 2026 named 53 cards. The card data flags these 2 cards. When the flags were last checked couldn't be read.",
+        "Wizards' list as of Dec 14, 2026 named 59 cards. The card data flags these 2 cards. When the flags were last checked couldn't be read.",
       );
       expect(names(await render())).toHaveLength(2);
     } finally {
@@ -210,13 +225,13 @@ describe("/brackets: how the read works, and every precon read", () => {
   it("the read's own assumption lines and the questions only the player answers", async () => {
     const lines = blocks(await render());
     expect(lines).toContain(
-      "Tutors and fast mana don't change the read. Wizards dropped tutor limits in October 2025.",
+      "Only Game Changers in the Permanent Fast Mana category count toward its limit. Sol Ring is outside that list. There is no separate tutor limit.",
     );
-    expect(lines).toContain("Game Changers: Wizards' list as of Oct 20, 2026.");
+    expect(lines).toContain("Scryfall last checked Game Changers on Oct 20, 2026.");
     for (const q of [
       "Theme first, over power?",
       "Staples and high card quality?",
-      "Can it usually win or lock the table before turn 6?",
+      "Can it usually win or lock the table before turn 7?",
       "Tuned for the cEDH metagame?",
     ]) {
       expect(lines).toContain(q);
@@ -234,8 +249,8 @@ describe("/brackets: how the read works, and every precon read", () => {
         .map((row) => [...row[1].matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((c) => c[1]));
     };
     expect(table("precon-spread")).toEqual([
-      ["Bracket 1 to 2 · nothing here goes past Core", "2"],
-      ["At least Bracket 3 (Upgraded)", "1"],
+      ["Bracket 1 to 2 · nothing here goes past Battlecruiser", "2"],
+      ["At least Bracket 3 (Clash)", "1"],
       ["Bracket read needs a legal list · 1 banned card", "1"],
     ]);
     expect(table("precon-reasons")).toEqual([["A Game Changer", "1"]]);
@@ -336,7 +351,7 @@ describe("/brackets follows the reviewed table", () => {
       const { default: Changed } = await import("./page");
       const lines = blocks(renderToString(await Changed()));
       expect(lines).toContain(
-        "Brackets 1 and 2 allow none, Bracket 3 up to four, Brackets 4 and 5 any number.",
+        "Brackets 1 and 2 allow none, Bracket 3 up to four, Bracket 4 up to six, Bracket 5 any number.",
       );
       const html = renderToString(await Changed());
       const three = levelCard(html, 3);

@@ -75,7 +75,7 @@ function list(specials: MtgCard[], combos: CompleteCombo[] = []) {
     brackets.assess({ deck, cards, combos, freshness: FRESH, targetLevel: target });
 }
 
-/** Lists whose cards prove Bracket 1, 2, 3 and 4 (no card alone proves 5: that is the player's call). */
+/** Four fixtures with different mixes of questions and firm evidence. */
 const LISTS = {
   1: list([]),
   2: list([timeWarp]),
@@ -139,9 +139,9 @@ describe("targetChange — the kind, and nothing for the level already set", () 
 });
 
 describe("targetChange — the findings above the target are the reads' own conflicts", () => {
-  it("the fixtures prove Bracket 1 to 4", () => {
+  it("one extra turn does not set a floor and mass land denial reaches 5", () => {
     expect([LISTS[1], LISTS[2], LISTS[3], LISTS[4]].map((readAt) => readAt(null).minimum)).toEqual([
-      1, 2, 3, 4,
+      1, 1, 3, 5,
     ]);
   });
 
@@ -151,10 +151,10 @@ describe("targetChange — the findings above the target are the reads' own conf
     );
     expect(counts).toEqual([
       [0, 0, 0, 0, 0, 0],
-      [0, 1, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0],
       [0, 1, 1, 0, 0, 0],
-      // Land denial (4), the Game Changer and the combo (3), the extra turn (2).
-      [0, 4, 3, 1, 0, 0],
+      // Land denial (5) and the Game Changer (3). Other plans need confirmation.
+      [0, 2, 2, 1, 1, 0],
     ]);
   });
 
@@ -180,28 +180,31 @@ describe("targetChange — what the level allows, the adapter's rows verbatim", 
   it("set: every row of the new level, with nothing to compare", () => {
     expect(rowsOf(pick(LISTS[4], null, 3))).toEqual([
       ["Game Changers", "Up to three", null],
+      ["Permanent Fast Mana", "None", null],
       ["Mass land denial", "None", null],
-      ["Extra turns", "A few, never chained or looped", null],
-      ["Two-card combos", "None before turn 6", null],
-      ["Games last", "At least 6 turns", null],
+      ["Extra turns", "Plan for at most one", null],
+      ["Two-card combos", "None planned", null],
+      ["Setup before a loss", "About 7 turns", null],
     ]);
   });
 
   it("changed: only the rows that differ, each with the old level's value", () => {
     expect(rowsOf(pick(LISTS[4], 2, 3))).toEqual([
       ["Game Changers", "Up to three", "None"],
-      ["Two-card combos", "None before turn 6", "None"],
-      ["Games last", "At least 6 turns", "At least 8 turns"],
+      ["Setup before a loss", "About 7 turns", "About 8 turns"],
     ]);
     expect(rowsOf(pick(LISTS[4], 4, 2))).toEqual([
-      ["Game Changers", "None", "No limit"],
-      ["Mass land denial", "None", "Allowed"],
-      ["Extra turns", "A few, never chained or looped", "No limit"],
-      ["Two-card combos", "None", "No limit"],
-      ["Games last", "At least 8 turns", "At least 4 turns"],
+      ["Game Changers", "None", "Up to six"],
+      ["Permanent Fast Mana", "None", "Up to three"],
+      ["Extra turns", "Plan for at most one", "No limit"],
+      ["Two-card combos", "None planned", "No limit"],
+      ["Setup before a loss", "About 8 turns", "About 5 turns"],
     ]);
     expect(rowsOf(pick(LISTS[4], 4, 5))).toEqual([
-      ["Games last", "Any number of turns", "At least 4 turns"],
+      ["Game Changers", "No limit", "Up to six"],
+      ["Permanent Fast Mana", "No limit", "Up to three"],
+      ["Mass land denial", "Allowed", "None"],
+      ["Setup before a loss", "No expectation", "About 5 turns"],
     ]);
   });
 
@@ -248,17 +251,18 @@ describe("targetChangeWords — the callout's words", () => {
 
   it("set (Not set to 3): the level's name, the cards first, one finding above it, every row, the tools, where it shows", () => {
     expect(words(pick(LISTS[4], null, 3))).toEqual({
-      title: "Target set: Bracket 3 (Upgraded)",
-      status: "Target set: Bracket 3 (Upgraded). Your cards didn't change.",
+      title: "Target set: Bracket 3 (Clash)",
+      status: "Target set: Bracket 3 (Clash). Your cards didn't change.",
       cards: "Your cards didn't change.",
       above: "1 thing in the list puts the deck above it. See Above your target below.",
       rowsLead: "What Bracket 3 allows:",
       rows: [
         "Game Changers: Up to three",
+        "Permanent Fast Mana: None",
         "Mass land denial: None",
-        "Extra turns: A few, never chained or looped",
-        "Two-card combos: None before turn 6",
-        "Games last: At least 6 turns",
+        "Extra turns: Plan for at most one",
+        "Two-card combos: None planned",
+        "Setup before a loss: About 7 turns",
       ],
       tools:
         "Suggestions, Autofill and Alternatives leave out cards above it, and the Combos tab marks combos above it.",
@@ -266,19 +270,20 @@ describe("targetChangeWords — the callout's words", () => {
     });
   });
 
-  it("changed 2 to 4: nothing above it now (was 3 findings), the rows that differ", () => {
+  it("changed 2 to 4: one finding remains (was two), the rows that differ", () => {
     expect(words(pick(LISTS[4], 2, 4))).toEqual({
       title: "Target changed from Bracket 2 to Bracket 4",
       status: "Target changed from Bracket 2 to Bracket 4. Your cards didn't change.",
       cards: "Your cards didn't change.",
-      above: "Nothing in the list puts the deck above it (before, 3 did).",
+      above:
+        "1 thing in the list puts the deck above it (before, 2 did). See Above your target below.",
       rowsLead: "Where Bracket 4 differs from Bracket 2:",
       rows: [
-        "Game Changers: No limit (was None)",
-        "Mass land denial: Allowed (was None)",
-        "Extra turns: No limit (was A few, never chained or looped)",
-        "Two-card combos: No limit (was None)",
-        "Games last: At least 4 turns (was At least 8 turns)",
+        "Game Changers: Up to six (was None)",
+        "Permanent Fast Mana: Up to three (was None)",
+        "Extra turns: No limit (was Plan for at most one)",
+        "Two-card combos: No limit (was None planned)",
+        "Setup before a loss: About 5 turns (was About 8 turns)",
       ],
       tools:
         "Suggestions, Autofill and Alternatives leave out cards above it, and the Combos tab marks combos above it.",
@@ -286,25 +291,23 @@ describe("targetChangeWords — the callout's words", () => {
     });
   });
 
-  it("changed 4 to 2: three findings above it now (was none)", () => {
+  it("changed 4 to 2: two findings above it now (was one)", () => {
     const w = words(pick(LISTS[4], 4, 2));
     expect(w.title).toBe("Target changed from Bracket 4 to Bracket 2");
     expect(w.above).toBe(
-      "3 things in the list put the deck above it (before, none did). See Above your target below.",
+      "2 things in the list put the deck above it (before, 1 did). See Above your target below.",
     );
     expect(w.rowsLead).toBe("Where Bracket 2 differs from Bracket 4:");
-    expect(w.rows[0]).toBe("Game Changers: None (was No limit)");
+    expect(w.rows[0]).toBe("Game Changers: None (was Up to six)");
   });
 
   it("a count that didn't move says no 'was'; neither does a first target", () => {
-    // 4 to 5: nothing above either.
-    expect(words(pick(LISTS[4], 4, 5)).above).toBe("Nothing in the list puts the deck above it.");
-    // 1 to 2 on the Bracket 2 list: one above, then none.
-    expect(words(pick(LISTS[2], 1, 2)).above).toBe(
+    expect(words(pick(LISTS[4], 4, 5)).above).toBe(
       "Nothing in the list puts the deck above it (before, 1 did).",
     );
+    expect(words(pick(LISTS[2], 1, 2)).above).toBe("Nothing in the list puts the deck above it.");
     expect(words(pick(LISTS[2], null, 1)).above).toBe(
-      "1 thing in the list puts the deck above it. See Above your target below.",
+      "Nothing in the list puts the deck above it.",
     );
     expect(words(pick(LISTS[3], 1, 2)).above).toBe(
       "1 thing in the list puts the deck above it. See Above your target below.",
@@ -316,7 +319,7 @@ describe("targetChangeWords — the callout's words", () => {
       title: "Target cleared",
       status: "Target cleared. Your cards didn't change.",
       cards: "Your cards didn't change.",
-      above: "Nothing is marked above a target now (before, 3 things were).",
+      above: "Nothing is marked above a target now (before, 2 things were).",
       rowsLead: null,
       rows: [],
       tools:
@@ -324,7 +327,7 @@ describe("targetChangeWords — the callout's words", () => {
       shown: "No target shows on your share page, in link previews or where the deck is listed.",
     });
     // Nothing was above the old target: nothing to say about it.
-    expect(words(pick(LISTS[4], 4, null)).above).toBeNull();
+    expect(words(pick(LISTS[4], 5, null)).above).toBeNull();
   });
 
   it("a private deck: link previews are never named", () => {

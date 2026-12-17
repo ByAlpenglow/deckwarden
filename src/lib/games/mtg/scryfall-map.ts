@@ -67,6 +67,7 @@ export interface ScryfallCard {
   edhrec_rank?: number;
   /** Wizards' Game Changers list (Y3a). Present on every object since 2025; null is not false. */
   game_changer?: boolean | null;
+  game_changer_category?: string | null;
   legalities?: Record<string, string>;
   prices?: Record<string, string | null>;
   image_uris?: Record<string, string>;
