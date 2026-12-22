@@ -360,7 +360,12 @@ export function CardDetailPane({
               <ArrowUpRightIcon aria-hidden className="ml-0.5 inline size-3.5 align-[-0.15em]" />
             </a>
           )}
-          <Link href={`/cards/${card.id}`} className={FOOTER_LINK_CLASS} target="_blank">
+          <Link
+            href={`/cards/${card.id}`}
+            prefetch={false}
+            className={FOOTER_LINK_CLASS}
+            target="_blank"
+          >
             Card page
             <ArrowRightIcon aria-hidden className="ml-1 inline size-3.5 align-[-0.15em]" />
           </Link>

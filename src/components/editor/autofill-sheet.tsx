@@ -1163,6 +1163,7 @@ function PinnedGroup({
               <CardNamePreview name={name} image={card?.image ?? null}>
                 <Link
                   href={`/cards/${entry.cardId}`}
+                  prefetch={false}
                   target="_blank"
                   className="min-w-0 flex-1 truncate font-medium hover:underline"
                 >
@@ -1278,6 +1279,7 @@ function PickRow({
         <CardNamePreview name={pick.name} image={wire?.image ?? null}>
           <Link
             href={`/cards/${pick.cardId}`}
+            prefetch={false}
             target="_blank"
             className="min-w-0 flex-1 truncate font-medium hover:underline"
           >

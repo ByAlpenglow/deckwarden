@@ -42,6 +42,7 @@ export function OwnedCardList({ cards, game }: { cards: readonly CardListItem[];
         <li key={card.id}>
           <Link
             href={`/cards/${card.id}`}
+            prefetch={false}
             className="group grid grid-cols-[minmax(0,1fr)_auto] content-center items-baseline gap-x-3 gap-y-0.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_8rem_5rem_11rem_3rem] pointer-coarse:min-h-11"
           >
             <span className="min-w-0 text-sm font-medium break-words group-hover:underline">

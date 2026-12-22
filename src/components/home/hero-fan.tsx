@@ -64,6 +64,7 @@ export function HeroFan({ cards }: { cards: FanCard[] }) {
         <Link
           key={card.id}
           href={`/cards/${card.id}`}
+          prefetch={false}
           className="rounded-[4.75%/3.5%] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-ring motion-safe:transition-[transform,box-shadow]"
         >
           <CardImage

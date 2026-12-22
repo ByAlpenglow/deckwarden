@@ -99,7 +99,11 @@ export function StaplesTable({ staples }: { staples: StapleItem[] }) {
                       {i + 1}
                     </TableCell>
                     <TableCell>
-                      <Link href={`/cards/${s.id}`} className="font-medium hover:underline">
+                      <Link
+                        href={`/cards/${s.id}`}
+                        prefetch={false}
+                        className="font-medium hover:underline"
+                      >
                         {s.name}
                       </Link>
                     </TableCell>

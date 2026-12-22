@@ -248,7 +248,7 @@ export default async function CommanderHubPage({ params }: PageProps<"/c/[slug]"
                 autofill={Boolean(adapter.recommend?.autofill)}
               />
             )}
-            <Link href={`/cards/${leader.id}`} className="text-sm underline">
+            <Link href={`/cards/${leader.id}`} prefetch={false} className="text-sm underline">
               Card details, printings & prices
               <ArrowRightIcon aria-hidden className="ml-1 inline size-4 align-[-0.2em]" />
             </Link>

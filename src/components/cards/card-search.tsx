@@ -639,6 +639,7 @@ export function CardSearch({
               <li key={card.id}>
                 <Link
                   href={tileHref(card)}
+                  prefetch={false}
                   className="focus-visible:ring-accent-game block rounded-[4.75%/3.5%] outline-none focus-visible:ring-2"
                 >
                   <CardImage src={card.image} alt={card.name} width={488} height={680} frame />
@@ -678,6 +679,7 @@ export function CardSearch({
               <li key={card.id}>
                 <Link
                   href={tileHref(card)}
+                  prefetch={false}
                   className="focus-visible:ring-accent-game block rounded-[4.75%/3.5%] outline-none focus-visible:ring-2"
                 >
                   <CardImage src={card.image} alt={card.name} width={488} height={680} frame />

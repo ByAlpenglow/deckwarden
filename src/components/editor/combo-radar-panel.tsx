@@ -603,7 +603,12 @@ function PieceNames({
       {pieces.map((piece, i) => (
         <span key={piece.id}>
           {i > 0 && <span className="text-muted-foreground font-normal"> + </span>}
-          <Link href={`/cards/${piece.id}`} target="_blank" className="hover:underline">
+          <Link
+            href={`/cards/${piece.id}`}
+            prefetch={false}
+            target="_blank"
+            className="hover:underline"
+          >
             {piece.name}
           </Link>
           {inDeck?.(piece.id) && (
@@ -876,7 +881,12 @@ function OneAwayComboRow({
     <li data-focus-row={String(combo.id)} className="rounded-lg border px-2.5 py-2">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
-          <Link href={`/cards/${target.id}`} target="_blank" className="hover:underline">
+          <Link
+            href={`/cards/${target.id}`}
+            prefetch={false}
+            target="_blank"
+            className="hover:underline"
+          >
             {target.name}
           </Link>
         </span>

@@ -37,7 +37,11 @@ export function MetaLensTable({ rows, totalLists }: { rows: MetaLensRow[]; total
             <TableRow key={r.id}>
               <TableCell className="text-muted-foreground text-xs tabular-nums">{i + 1}</TableCell>
               <TableCell>
-                <Link href={`/cards/${r.id}`} className="font-medium hover:underline">
+                <Link
+                  href={`/cards/${r.id}`}
+                  prefetch={false}
+                  className="font-medium hover:underline"
+                >
                   {r.name}
                 </Link>
               </TableCell>

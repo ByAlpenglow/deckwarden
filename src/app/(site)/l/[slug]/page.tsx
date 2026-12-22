@@ -216,7 +216,7 @@ export default async function LeaderHubPage({ params }: PageProps<"/l/[slug]">) 
                 autofill={Boolean(adapter.recommend?.autofill)}
               />
             )}
-            <Link href={`/cards/${leader.id}`} className="text-sm underline">
+            <Link href={`/cards/${leader.id}`} prefetch={false} className="text-sm underline">
               Card details, printings & legality
               <ArrowRightIcon aria-hidden className="ml-1 inline size-4 align-[-0.2em]" />
             </Link>

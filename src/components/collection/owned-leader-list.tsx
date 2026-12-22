@@ -60,6 +60,7 @@ export function OwnedLeaderList({
             <p className="flex flex-wrap items-center gap-x-2">
               <Link
                 href={`/cards/${leader.id}`}
+                prefetch={false}
                 className="min-w-0 text-sm font-medium break-words hover:underline"
               >
                 {leader.name}

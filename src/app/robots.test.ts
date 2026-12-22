@@ -77,8 +77,16 @@ describe("robots.txt", () => {
     }
   });
 
-  it("keeps search crawlers and the vendors' other agents on the * rules", () => {
+  it("asks Meta's two bulk crawlers to skip every path", () => {
+    for (const token of ["meta-webindexer", "meta-externalagent"]) {
+      expect(groupFor(token)?.rules, token).toEqual(["Disallow: /"]);
+    }
+  });
+
+  it("keeps search engines and link previews on the general rules", () => {
     for (const token of [
+      "facebookexternalhit",
+      "Meta-ExternalFetcher",
       "Googlebot",
       "Bingbot",
       "OAI-SearchBot",

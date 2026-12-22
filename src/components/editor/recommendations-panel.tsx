@@ -814,6 +814,7 @@ function SuggestionRow({
                         {j > 0 && " + "}
                         <Link
                           href={`/cards/${w.cardId}`}
+                          prefetch={false}
                           target="_blank"
                           className="hover:underline"
                         >
@@ -830,6 +831,7 @@ function SuggestionRow({
           <p className="text-xs">
             <Link
               href={`/cards/${rec.cardId}`}
+              prefetch={false}
               target="_blank"
               className="text-muted-foreground hover:underline"
             >

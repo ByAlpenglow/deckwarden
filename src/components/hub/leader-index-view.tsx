@@ -75,15 +75,9 @@ const BADGE_CLASS = "bg-background/85 absolute top-1 left-1 rounded px-1 text-[1
 export const EAGER_CARDS = 6;
 
 /**
- * The hub's whole payload, asked for on intent (VIEW-TRANSITIONS, 2026-11-02).
- * The card morph into the hub pairs only when the hub renders in the
- * navigation's own commit, and a hub is ISR with a `loading.tsx`, so Link's
- * default prefetch fetches the skeleton alone (756 bytes) and a click shows
- * it first, with no pair. A full prefetch (about 16 KB over the wire, 88 KB
- * decoded, read on a local production build) lands the hub whole. The first
- * EAGER_CARDS tiles ask for it on sight (`prefetch`), the rest on hover,
- * focus or touch through the router, so a reader scrolling the grid never
- * fetches sixty hubs and a crawler rendering the page fetches six.
+ * Keep the first row ready for the card transition. Beyond that row,
+ * explicitly disable viewport prefetching. The default can fetch content
+ * for every visible link. Warm a hub on hover, focus or touch instead.
  * `kind` is the router's public option (lib docs name only `onInvalidate`);
  * its enum lives in Next's internals, so the literal is asserted once here.
  */
@@ -202,7 +196,7 @@ export function LeaderIndexView({
             <li key={leader.id} className="relative">
               <Link
                 href={`${hub}${leader.slug}`}
-                prefetch={i < EAGER_CARDS ? true : undefined}
+                prefetch={i < EAGER_CARDS}
                 onMouseEnter={warmHub(`${hub}${leader.slug}`)}
                 onFocus={warmHub(`${hub}${leader.slug}`)}
                 onTouchStart={warmHub(`${hub}${leader.slug}`)}
@@ -237,6 +231,7 @@ export function LeaderIndexView({
             <li key={leader.id}>
               <Link
                 href={`${hub}${leader.slug}`}
+                prefetch={false}
                 className="flex items-center justify-between gap-3 px-3 py-2 hover:underline"
               >
                 <ListRow game={game} leader={leader} />

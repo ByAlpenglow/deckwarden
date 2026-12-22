@@ -45,7 +45,7 @@ export function ComboList({
                 {piece.id === anchorCardId ? (
                   piece.name
                 ) : (
-                  <Link href={`/cards/${piece.id}`} className="hover:underline">
+                  <Link href={`/cards/${piece.id}`} prefetch={false} className="hover:underline">
                     {piece.name}
                   </Link>
                 )}

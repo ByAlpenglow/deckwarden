@@ -208,6 +208,7 @@ export default async function BracketsPage() {
                 <li key={card.id} data-slot="list-card">
                   <Link
                     href={`/cards/${card.id}`}
+                    prefetch={false}
                     className="focus-visible:ring-accent-game block rounded-[4.75%/3.5%] outline-none focus-visible:ring-2"
                   >
                     {/* The caption names the link; an image-less card's box repeats

@@ -12,15 +12,9 @@
  * ones carry noindex metadata instead, so crawlers can fetch and then drop
  * them rather than indexing bare disallowed URLs.
  *
- * AI training crawlers (2026-10-18, the owner's call): Reflectionbot,
- * ClaudeBot and GPTBot get a group of their own with `Disallow: /`. A crawler
- * follows only the group that names its token and then ignores `*` (RFC 9309),
- * so these three read nothing, while Googlebot, Bingbot and OpenAI's
- * OAI-SearchBot (search crawlers, which send visitors) keep the `*` rules.
- * The trigger: one crawler's sweep of the sitemap on 2026-10-11 cost ~210K ISR
- * write units, more than Hobby's 200K per 30 days, and training crawlers send
- * no visitors back. All three say they honor robots.txt; Reflection AI says
- * its crawler picks a change up within about a day.
+ * Name only bulk crawlers. Search engines, link previews and fetches
+ * requested by a person keep the general rules. A named group replaces
+ * the wildcard rules for that product token (RFC 9309).
  */
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { MetadataRoute } from "next";
@@ -32,10 +26,15 @@ import { absUrl, CARDS_SITEMAP_CHUNK } from "@/lib/seo/site";
 
 export const revalidate = 86400;
 
-// Exact product tokens, matched case-insensitively by the crawlers: the
-// vendors' search and user-triggered agents (OAI-SearchBot, ChatGPT-User,
-// Claude-SearchBot, Claude-User) are different tokens and keep the `*` rules.
-const AI_TRAINING_CRAWLERS = ["Reflectionbot", "ClaudeBot", "GPTBot"];
+// Meta's indexer triggers speculative navigation across card lists.
+// Keep facebookexternalhit and Meta-ExternalFetcher available for shared links.
+const BULK_CRAWLERS = [
+  "Reflectionbot",
+  "ClaudeBot",
+  "GPTBot",
+  "Meta-WebIndexer",
+  "Meta-ExternalAgent",
+];
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const [{ n }] = await getDb()
@@ -60,7 +59,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         allow: "/",
         disallow: ["/api/", "/decks/", "/account", "/collection"],
       },
-      { userAgent: AI_TRAINING_CRAWLERS, disallow: "/" },
+      { userAgent: BULK_CRAWLERS, disallow: "/" },
     ],
     sitemap: [
       absUrl("/sitemap.xml"),

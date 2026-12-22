@@ -39,9 +39,7 @@ describe("the hub card morph (VIEW-TRANSITIONS)", () => {
   });
 
   it("the grid asks for the hub whole: on sight for the eager tiles, on intent for the rest, so the pair can form", () => {
-    // A hub is ISR behind a loading.tsx, so Link's default prefetch is the
-    // skeleton alone and a click would commit it first, with no pair.
-    expect(grid).toContain("prefetch={i < EAGER_CARDS ? true : undefined}");
+    expect(grid).toContain("prefetch={i < EAGER_CARDS}");
     for (const intent of ["onMouseEnter", "onFocus", "onTouchStart"]) {
       expect(grid).toContain(`${intent}={warmHub(\`\${hub}\${leader.slug}\`)}`);
     }
