@@ -9,7 +9,7 @@
  * makes that true — a rule in the repository that the VPS move keeps
  * (LATER.md row 279), not a bucket setting that would have to be recreated.
  *
- * The floor: the newest BACKUP_KEEP_NEWEST_STAMPS stamps are kept whatever
+ * The floor: the newest BACKUP_KEEP_NEWEST_STAMPS complete runs are kept whatever
  * their age, so a nightly that stopped producing dumps can never prune the
  * bucket down to nothing, and a key that is not one of the three shapes is
  * never selected at all. Pure: the script lists, this selects, the script
@@ -58,7 +58,8 @@ export interface PruneOptions {
 
 /**
  * Which objects under `pg/` are past retention: a stamp expires when it is
- * older than `retentionDays` AND not among the `keepNewestStamps` newest.
+ * older than `retentionDays` AND at least `keepNewestStamps` newer runs
+ * have all three files. An interrupted upload never displaces a good backup.
  */
 export function selectExpiredBackups(
   keys: readonly string[],
@@ -86,14 +87,21 @@ export function selectExpiredBackups(
   const kept: string[] = [];
   const deleted: string[] = [];
   const expired: string[] = [];
-  stamps.forEach(([stamp, entry], index) => {
-    if (index < keepNewest || entry.at.getTime() >= cutoff) {
+  let complete = 0;
+  for (const [stamp, entry] of stamps) {
+    if (complete < keepNewest || entry.at.getTime() >= cutoff) {
       kept.push(stamp);
-      return;
+    } else {
+      deleted.push(stamp);
+      expired.push(...entry.keys);
     }
-    deleted.push(stamp);
-    expired.push(...entry.keys);
-  });
+    if (
+      entry.keys.includes(`pg/deckwarden-user-tables-${stamp}.sql.gz`) &&
+      entry.keys.includes(`pg/deckwarden-identity-map-${stamp}.csv.gz`) &&
+      entry.keys.includes(`pg/deckwarden-account-links-${stamp}.csv.gz`)
+    )
+      complete++;
+  }
   return { expired, kept, deleted, unrecognized };
 }
 

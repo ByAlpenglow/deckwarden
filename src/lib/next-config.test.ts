@@ -136,11 +136,11 @@ describe("next.config", () => {
   it("sends CDN-Cache-Control on the card pages and nowhere else", async () => {
     const rules = await nextConfig.headers!();
     expect(rules[1]).toEqual({
-      source: "/cards/:id",
+      source: expect.stringMatching(/^\/cards\/:id/),
       headers: [
         {
           key: "CDN-Cache-Control",
-          value: "public, max-age=3600, stale-while-revalidate=86400",
+          value: "public, max-age=43200, stale-while-revalidate=43200",
         },
       ],
     });
@@ -150,6 +150,10 @@ describe("next.config", () => {
     for (const path of [
       "/cards",
       "/cards/",
+      "/cards/not-a-card",
+      "/cards/ff5c1a8b-6722-4d3d-8cb8-59855ae7596x",
+      "/account",
+      "/api/decks/mine",
       "/cards/ff5c1a8b-6722-4d3d-8cb8-59855ae75960/opengraph-image-g2nmy",
       "/cards/sitemap/0.xml",
       "/c/azusa-lost-but-seeking",

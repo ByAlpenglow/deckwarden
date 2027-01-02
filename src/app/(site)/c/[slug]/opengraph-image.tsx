@@ -4,9 +4,8 @@
  *
  * Caching intent: dynamic, kept by Vercel's CDN for a day and served stale
  * for another while one re-renders (`OG_CDN_CACHE_CONTROL`) — hub data
- * shifts once nightly at ingest, matching the hub sitemap. (The page
- * itself revalidates hourly; the unfurl can lag a few hours without anyone
- * noticing.) Not ISR since 2026-10-18 (the ISR write budget): this preview
+ * shifts once nightly at ingest, matching the hub and its sitemap.
+ * Not ISR since 2026-10-18 (the ISR write budget): this preview
  * stored 0.7–1 MB, 89–127 of Hobby's 200K monthly ISR write units per
  * render (five renders were 28% of one 12-hour window's writes), and every
  * deployment starts its own empty ISR cache; CDN cache writes are free. A

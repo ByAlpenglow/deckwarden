@@ -1,7 +1,7 @@
 name: Restore drill
 
 # P1.8's "restore tested once" — repeatable on demand. Downloads the LATEST
-# user-table dump + identity map from R2 and restores into a throwaway
+# user-table dump, identity map and account links from R2 and restores into a throwaway
 # Postgres 17, proving the backup artifacts alone can bring decks back.
 #
 # Expected noise: the dump carries FK constraints to card/reference tables
@@ -36,8 +36,6 @@ jobs:
           --health-retries 10
     env:
       SCRATCH_URL: postgresql://postgres:drill@localhost:5432/drill
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
     steps:
       # Same version dance as the nightly backup: runner default psql is 16.
       - name: Install Postgres 17 client
@@ -49,42 +47,52 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
-      - name: Download latest dump + identity map from R2
+      - name: Download and check the latest backup from R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_REGION: auto
+          AWS_DEFAULT_REGION: auto
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: "5"
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
         run: |
           set -euo pipefail
-          LATEST=$(aws s3 ls "s3://${{ secrets.R2_BUCKET }}/pg/" --endpoint-url "${{ secrets.R2_ENDPOINT }}" \
-            | awk '{print $4}' | grep '^deckwarden-user-tables-' | sort | tail -1)
+          umask 077
+          LATEST=$(aws s3 ls "s3://$R2_BUCKET/pg/" --endpoint-url "$R2_ENDPOINT" \
+            | awk '{print $4}' | grep -E '^deckwarden-user-tables-[0-9]{8}-[0-9]{4}[.]sql[.]gz$' | sort | tail -1)
           [ -n "$LATEST" ] || { echo "no dump found in bucket"; exit 1; }
           STAMP=${LATEST#deckwarden-user-tables-}; STAMP=${STAMP%.sql.gz}
-          MAP="deckwarden-identity-map-$STAMP.csv.gz"
-          echo "restoring $LATEST (+ $MAP)"
-          aws s3 cp "s3://${{ secrets.R2_BUCKET }}/pg/$LATEST" dump.sql.gz --endpoint-url "${{ secrets.R2_ENDPOINT }}"
-          aws s3 cp "s3://${{ secrets.R2_BUCKET }}/pg/$MAP" map.csv.gz --endpoint-url "${{ secrets.R2_ENDPOINT }}"
-          # Account links (P2.8): same-stamp CSV of accounts' identity columns.
-          # Missing only when the newest backup predates P2.8 — tolerate that
-          # one gap so the drill stays runnable, but say so loudly.
-          LINKS="deckwarden-account-links-$STAMP.csv.gz"
-          if aws s3 cp "s3://${{ secrets.R2_BUCKET }}/pg/$LINKS" links.csv.gz --endpoint-url "${{ secrets.R2_ENDPOINT }}"; then
-            echo "got $LINKS"
-          else
-            echo "::warning::no account-links CSV for stamp $STAMP (backup predates P2.8?)"
-          fi
+          echo "Restoring backup $STAMP"
+          aws s3 cp "s3://$R2_BUCKET/pg/$LATEST" dump.sql.gz --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://$R2_BUCKET/pg/deckwarden-identity-map-$STAMP.csv.gz" map.csv.gz --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://$R2_BUCKET/pg/deckwarden-account-links-$STAMP.csv.gz" links.csv.gz --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          gzip -t dump.sql.gz map.csv.gz links.csv.gz
 
       - name: Restore dump into scratch Postgres
         run: |
           set -euo pipefail
-          gunzip -c dump.sql.gz | psql "$SCRATCH_URL" -v ON_ERROR_STOP=0 2>restore-err.log || true
-          # Only FKs to tables that live outside the backup may fail.
-          if grep '^ERROR' restore-err.log | grep -Ev 'relation "(public\.)?(games|formats|card_identities|card_printings|users)" does not exist'; then
-            echo "unexpected restore errors above"; exit 1
-          fi
-          echo "expected (allowlisted) errors:"; grep -c '^ERROR' restore-err.log || true
+          # Keep COPY contents and database errors out of the public log.
+          # A broken pipe or fatal psql failure must still fail the step.
+          gunzip -c dump.sql.gz | psql -X "$SCRATCH_URL" -v ON_ERROR_STOP=0 > /dev/null 2>restore-err.log
+          # Only foreign keys to reference tables outside the backup may fail.
+          awk '
+            /^(ERROR|FATAL|PANIC):/ {
+              if ($0 ~ /^ERROR: +relation "(public[.])?(games|formats|card_identities|card_printings)" does not exist$/) expected++
+              else unexpected++
+            }
+            END {
+              printf "Expected missing reference tables: %d. Unexpected errors: %d.\n", expected, unexpected
+              if (unexpected) exit 1
+            }
+          ' restore-err.log
 
       - name: Verify restored data + identity-map coverage
         run: |
           set -euo pipefail
           psql "$SCRATCH_URL" -c "CREATE TABLE identity_map (id uuid PRIMARY KEY, game_id smallint, external_key text)"
-          gunzip -c map.csv.gz | psql "$SCRATCH_URL" -c "\copy identity_map FROM STDIN WITH (FORMAT csv, HEADER)"
+          gunzip -c map.csv.gz | psql "$SCRATCH_URL" -c "\copy identity_map FROM STDIN WITH (FORMAT csv, HEADER)" 2>/dev/null
           DECKS=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM decks")
           CARDS=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM deck_cards")
           MAPPED=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM identity_map")
@@ -118,7 +126,8 @@ jobs:
           # version a game names present in that deck's history (no FK — a
           # played snapshot goes only with its last game). Opponents are
           # external keys and need no map. Dumps from before 0018 have no table.
-          if [ "$(psql "$SCRATCH_URL" -Atc "SELECT to_regclass('public.deck_games') IS NOT NULL")" = "t" ]; then
+          HAS_GAMES=$(psql "$SCRATCH_URL" -Atc "SELECT to_regclass('public.deck_games') IS NOT NULL")
+          if [ "$HAS_GAMES" = "t" ]; then
             GAMES=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM deck_games")
             GAME_DANGLING=$(psql "$SCRATCH_URL" -Atc "
               SELECT (SELECT count(*) FROM deck_games g LEFT JOIN decks d ON d.id = g.deck_id WHERE d.id IS NULL)
@@ -133,7 +142,8 @@ jobs:
           # restored, and every card it names present in the identity map (the
           # same remap as deck_cards). The table joined the backup on
           # 2026-12-08; dumps taken before that have no table.
-          if [ "$(psql "$SCRATCH_URL" -Atc "SELECT to_regclass('public.deck_baselines') IS NOT NULL")" = "t" ]; then
+          HAS_BASELINES=$(psql "$SCRATCH_URL" -Atc "SELECT to_regclass('public.deck_baselines') IS NOT NULL")
+          if [ "$HAS_BASELINES" = "t" ]; then
             BASELINES=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM deck_baselines")
             BASELINE_DANGLING=$(psql "$SCRATCH_URL" -Atc "
               SELECT (SELECT count(*) FROM deck_baselines b LEFT JOIN decks d ON d.id = b.deck_id WHERE d.id IS NULL)
@@ -143,17 +153,12 @@ jobs:
           else
             echo "deck_baselines absent from this dump (taken before the table joined the backup) — first-list check skipped"
           fi
-          echo "restore drill PASSED"
 
       - name: Verify account-links CSV loads and covers restored users
         run: |
           set -euo pipefail
-          if [ ! -f links.csv.gz ]; then
-            echo "skipped — no account-links CSV in this backup stamp (see warning above)"
-            exit 0
-          fi
           psql "$SCRATCH_URL" -c "CREATE TABLE account_links (issuer text, account_id text, provider_id text, user_id uuid)"
-          gunzip -c links.csv.gz | psql "$SCRATCH_URL" -c "\copy account_links FROM STDIN WITH (FORMAT csv, HEADER)"
+          gunzip -c links.csv.gz | psql "$SCRATCH_URL" -c "\copy account_links FROM STDIN WITH (FORMAT csv, HEADER)" 2>/dev/null
           LINKS_N=$(psql "$SCRATCH_URL" -Atc "SELECT count(*) FROM account_links")
           # Every restored user must have at least one OAuth link, or a real
           # restore locks them out (OAuth-only site — no password fallback).
@@ -163,3 +168,4 @@ jobs:
           echo "account links: $LINKS_N row(s); restored users without a link: $UNLINKED"
           [ "$UNLINKED" = "0" ] || { echo "FAIL: restored users would be locked out (no OAuth link)"; exit 1; }
           echo "account-links check PASSED"
+          echo "restore drill PASSED"

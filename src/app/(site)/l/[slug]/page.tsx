@@ -17,7 +17,7 @@
  * tournament results, the same distinction /c/ hubs draw. It renders only
  * when rows exist; a leader with none gets exactly the P4.4 page.
  *
- * Caching intent: ISR, revalidate hourly — same reasoning as /c/[slug]:
+ * Caching intent: ISR, revalidate daily — same reasoning as /c/[slug]:
  * card data changes once nightly, no per-viewer state, rendered on first
  * request then cached (generateStaticParams [] makes the revalidate real —
  * LATER row 71).
@@ -41,6 +41,7 @@ import { chipsForMask, ColorChip } from "@/components/color-chip";
 import { HubBuildCta } from "@/components/hub/hub-build-cta";
 import { HERO_CARD_SHADOW, SurfaceHeader } from "@/components/surface-header";
 import { Chip } from "@/components/ui/chip";
+import { retryRead } from "@/db/retry-read";
 import { FORMAT_ID, GAME_ID } from "@/db/seed-data";
 import { resolveCardArt } from "@/lib/cards/art";
 import { embeddablePrintingImageUrl } from "@/lib/cards/images";
@@ -57,7 +58,7 @@ import { breadcrumbJsonLd, JsonLd } from "@/lib/seo/jsonld";
 import { TopFinishes } from "@/components/tournaments/top-finishes";
 import { loadTopFinishes, TOP_FINISHES_SHOWN } from "@/lib/tournaments/queries";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 // ISR needs this (LATER row 71, fired in R1b): `revalidate` alone renders on
 // every request — Next treats a dynamic route as ISR only when
@@ -98,12 +99,12 @@ export default async function LeaderHubPage({ params }: PageProps<"/l/[slug]">) 
   const [[printing, art], status, siblings, topFinishes] = await Promise.all([
     // The banner's art through the adapter gate (R5b): null for One Piece
     // before any lookup — the gradient alone, no request.
-    loadDefaultPrinting(leader.id).then(
+    retryRead(() => loadDefaultPrinting(leader.id)).then(
       async (p) => [p, p ? await resolveCardArt(adapter, p.id) : null] as const,
     ),
-    loadLeaderStatus(FORMAT_ID.optcgStandard, leader.id),
-    loadOpLeaderSiblings(leader.name, leader.id),
-    loadTopFinishes(GAME_ID.optcg, leader.id),
+    retryRead(() => loadLeaderStatus(FORMAT_ID.optcgStandard, leader.id)),
+    retryRead(() => loadOpLeaderSiblings(leader.name, leader.id)),
+    retryRead(() => loadTopFinishes(GAME_ID.optcg, leader.id)),
   ]);
 
   const tournamentsMeta = adapter.capabilities.tournaments;

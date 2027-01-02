@@ -5,5 +5,10 @@ allowBuilds:
   esbuild: true
   sharp: false
   unrs-resolver: false
+overrides:
+  # Upstream build tools still require affected versions. Limit each fix
+  # to its current parent so new parents can choose their own dependencies.
+  "@esbuild-kit/core-utils@3.3.2>esbuild": "0.25.12"
+  "@sentry/bundler-plugins@11.26.0>glob": "^15.0.14"
 patchedDependencies:
   next-themes@0.4.6: patches/next-themes@0.4.6.patch

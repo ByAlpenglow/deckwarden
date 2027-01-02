@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 /**
  * The card pages' CDN cache (2026-10-18, the ISR write budget). /cards/[id]
- * renders on demand now, and Vercel's CDN keeps each page: fresh for an
- * hour, then served stale for up to a day while the next request
- * re-renders it — the freshness the hourly ISR route had. A dynamic page
+ * renders on demand now, and Vercel's CDN keeps each page: fresh for 12
+ * hours, then served stale for up to 12 more during revalidation. This
+ * bounds the combined window to one nightly catalog cycle. A dynamic page
  * leaves Next with `Cache-Control: private, no-cache, no-store`, which
  * browsers keep; the targeted `CDN-Cache-Control` (RFC 9213) is what a CDN
  * reads instead, and on Vercel it always overrides `Cache-Control`, even
@@ -14,7 +14,7 @@ import type { NextConfig } from "next";
  * card URLs cost ~195K (2026-10-11). Off Vercel, the same header serves any
  * CDN that reads it (LATER.md row 279 has the VPS note).
  */
-const CARD_PAGE_CDN_CACHE_CONTROL = "public, max-age=3600, stale-while-revalidate=86400";
+const CARD_PAGE_CDN_CACHE_CONTROL = "public, max-age=43200, stale-while-revalidate=43200";
 
 /**
  * The security response headers (S5, SECURITY-AUDIT-report.md M5), on every
@@ -184,11 +184,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: contentSecurityPolicy() },
         ],
       },
-      // `:id` is one segment: the card page and its RSC requests, never the
-      // preview image (/cards/:id/opengraph-image-…), the card sitemaps
-      // (/cards/sitemap/N.xml) or /cards itself.
+      // Only UUID card pages and their RSC requests. Keep malformed paths,
+      // other card routes, preview images and sitemaps out of this rule.
       {
-        source: "/cards/:id",
+        source:
+          "/cards/:id([a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12})",
         headers: [{ key: "CDN-Cache-Control", value: CARD_PAGE_CDN_CACHE_CONTROL }],
       },
     ];

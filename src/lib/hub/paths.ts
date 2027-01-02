@@ -2,8 +2,8 @@
  * The public pages that embed deck rows from the ISR cache, and the one call
  * that refreshes them when a deck is withdrawn (the 2026-10-30 security
  * audit's hub record). /c/[slug]'s "Decks with this commander" shelf and the
- * core sitemap (src/app/sitemap.ts) are rendered once and served for an hour
- * — and, past the hour, still to the first request that arrives, however late,
+ * core sitemap (src/app/sitemap.ts) use daily and hourly ISR respectively.
+ * Past that window the first request can still get the previous page
  * while a background render runs (Next's stale-while-revalidate; the entry
  * stays servable until the route's `expire`, a year by default). Their
  * `visibility = 'public'` predicate is bound at render time, so a deck set
@@ -20,14 +20,15 @@
  * (whose /u/ profile is a sitemap entry too). Magic hubs alone carry a shelf:
  * One Piece's /l/ pages render none, so a One Piece deck refreshes the
  * sitemap only. Never throws: a failed refresh is logged and the write that
- * already happened still answers — the hour-long window is the old behaviour,
- * not a new failure. The nightly guest purge runs outside the server and
+ * already happened still answers. If individual slugs cannot be read,
+ * expire the hub pattern instead. The nightly guest purge runs outside the server and
  * cannot call this (LATER.md fences it).
  */
 import { inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { getDb, schema } from "@/db";
+import { retryRead } from "@/db/retry-read";
 import { GAME_ID } from "@/db/seed-data";
 
 /** What a listing needs of a deck row: its game and its command zone. */
@@ -81,15 +82,26 @@ async function revalidatePaths(
       ...new Set(decks.filter((d) => d.gameId === GAME_ID.mtg).flatMap((d) => d.leaderIds)),
     ];
     if (leaderIds.length > 0) {
-      const leaders = await getDb()
-        .select({ slug: schema.cardIdentities.slug })
-        .from(schema.cardIdentities)
-        .where(inArray(schema.cardIdentities.id, leaderIds));
-      for (const { slug } of leaders) if (slug) paths.add(`/c/${slug}`);
+      try {
+        const leaders = await retryRead(() =>
+          getDb()
+            .select({ slug: schema.cardIdentities.slug })
+            .from(schema.cardIdentities)
+            .where(inArray(schema.cardIdentities.id, leaderIds)),
+        );
+        for (const { slug } of leaders) if (slug) paths.add(`/c/${slug}`);
+      } catch {
+        // A failed lookup must not keep a withdrawn deck on its old hub.
+        console.error("Commander slug lookup failed, expiring all commander hubs");
+        paths.add("/c/[slug]");
+      }
     }
-    for (const path of paths) revalidatePath(path);
+    for (const path of paths) {
+      if (path === "/c/[slug]") revalidatePath(path, "page");
+      else revalidatePath(path);
+    }
   } catch (err) {
-    console.error("deck listings not revalidated (the hour-long ISR window applies):", err);
+    console.error("Deck listings could not be revalidated:", err);
   }
   return [...paths];
 }

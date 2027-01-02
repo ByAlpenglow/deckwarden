@@ -41,12 +41,13 @@ vi.mock("@/db", async (importOriginal) => ({
 }));
 const revalidated: string[] = [];
 vi.mock("next/cache", () => ({
-  revalidatePath: (path: string) => {
+  revalidatePath: (path: string, type?: string) => {
+    if (path === "/c/[slug]") expect(type).toBe("page");
     revalidated.push(path);
   },
 }));
 
-const { revalidateCommandZoneChange } = await import("./paths");
+const { revalidateCommandZoneChange, revalidateDeckListings } = await import("./paths");
 
 function deck(visibility: string, gameId: number = GAME_ID.mtg) {
   return { gameId, visibility };
@@ -92,12 +93,14 @@ describe("revalidateCommandZoneChange", () => {
     expect(statements).toEqual([]);
   });
 
-  it("a failed slug lookup is logged, never thrown", async () => {
+  it("expires the hub pattern and still refreshes the sitemap if a slug lookup fails", async () => {
     failLookup = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(revalidateCommandZoneChange(deck("public"), [A], [B])).resolves.toEqual([]);
+    await expect(
+      revalidateDeckListings([{ gameId: GAME_ID.mtg, leaderIds: [A] }]),
+    ).resolves.toEqual(["/sitemap.xml", "/c/[slug]"]);
     expect(error).toHaveBeenCalledOnce();
-    expect(revalidated).toEqual([]);
+    expect(revalidated).toEqual(["/sitemap.xml", "/c/[slug]"]);
     error.mockRestore();
   });
 });

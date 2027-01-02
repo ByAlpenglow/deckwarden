@@ -78,6 +78,20 @@ describe("selectExpiredBackups", () => {
     expect(selection.expired).toHaveLength(4 * 3);
   });
 
+  it("does not count an incomplete upload against the recovery floor", () => {
+    const stamps = [40, 41, 42, 43].map((days) => stampDaysAgo(NOW, days));
+    const keys = [
+      ...run(stamps[0]).slice(1),
+      ...run(stamps[1]),
+      ...run(stamps[2]).slice(0, 2),
+      ...run(stamps[3]),
+    ];
+    expect(selectExpiredBackups(keys, NOW, { keepNewestStamps: 2 }).expired).toEqual([]);
+    expect(selectExpiredBackups(keys, NOW, { keepNewestStamps: 1 }).deleted).toEqual(
+      stamps.slice(2),
+    );
+  });
+
   it("leaves unrecognized keys alone and counts them", () => {
     const selection = selectExpiredBackups(
       ["pg/notes.txt", "pg/deckwarden-user-tables-latest.sql.gz", ...run(stampDaysAgo(NOW, 100))],

@@ -192,8 +192,8 @@ beforeEach(() => {
 });
 
 describe("/c/[slug] (U7b: the hub openings)", () => {
-  it("stays ISR for an hour; every section opens with a serif h2 standing alone, the one explainer under the staples", async () => {
-    expect(revalidate).toBe(3600);
+  it("uses daily ISR; every section opens with a serif h2 standing alone, the one explainer under the staples", async () => {
+    expect(revalidate).toBe(86400);
     const html = await renderHub();
     expect(html).toMatch(/<main id="main"[^>]*data-game="mtg"/);
     expect(h2s(html)).toEqual([

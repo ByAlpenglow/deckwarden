@@ -39,6 +39,9 @@ export function createDb(url = databaseUrl()) {
   const client = postgres(url, {
     max: poolMax(),
     prepare: false,
+    // Retire quiet pooled sockets before a suspended worker can reuse them.
+    // postgres.js counts seconds of inactivity, not the duration of a query.
+    idle_timeout: 20,
     // Dev-only statement log (R5a): `DB_LOG=1 pnpm dev` prints one line per
     // statement so a page's query budget is counted, not estimated. Unset
     // (every deploy) leaves `debug` undefined and postgres.js installs no hook.

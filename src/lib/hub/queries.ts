@@ -21,6 +21,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-
 
 import { getDb, schema } from "@/db";
 import { FORMAT_ID, GAME_ID, type GameCode } from "@/db/seed-data";
+import { cacheCatalogRows } from "@/lib/cards/catalog-cache";
 import {
   deckCollectionSelect,
   defaultPrintingJoin,
@@ -141,6 +142,13 @@ export interface StapleRow {
 export const STAPLES_LIMIT = 100;
 
 export async function loadStaples(leader: { id: string; ciMask: number }): Promise<StapleRow[]> {
+  // Any two commanders with the same colors share the ranking. Read one
+  // spare to keep the shelf full after excluding the current commander.
+  const candidates = await staplesForColors(leader.ciMask);
+  return candidates.filter((card) => card.id !== leader.id).slice(0, STAPLES_LIMIT);
+}
+
+const staplesForColors = cacheCatalogRows(async (ciMask: number): Promise<StapleRow[]> => {
   return getDb()
     .select({
       id: cardIdentities.id,
@@ -157,10 +165,9 @@ export async function loadStaples(leader: { id: string; ciMask: number }): Promi
         eq(cardIdentities.gameId, GAME_ID.mtg),
         eq(cardIdentities.isRemoved, false),
         eq(cardIdentities.isPreview, false),
-        ne(cardIdentities.id, leader.id),
         sql`${cardIdentities.popularity} IS NOT NULL`,
         // ::int disambiguates ~ (bitwise NOT) from ~ (regex) on the untyped param.
-        sql`(${cardIdentities.ciMask} & ~${leader.ciMask}::int) = 0`,
+        sql`(${cardIdentities.ciMask} & ~${ciMask}::int) = 0`,
         sql`coalesce(${cardIdentities.attrs}->>'type_line', '') NOT LIKE '%Basic%'`,
         sql`NOT EXISTS (
           SELECT 1 FROM ${legalities} l
@@ -170,9 +177,9 @@ export async function loadStaples(leader: { id: string; ciMask: number }): Promi
             AND l.status IN ('banned', 'not_legal'))`,
       ),
     )
-    .orderBy(asc(cardIdentities.popularity))
-    .limit(STAPLES_LIMIT);
-}
+    .orderBy(asc(cardIdentities.popularity), asc(cardIdentities.id))
+    .limit(STAPLES_LIMIT + 1);
+});
 
 /** The tile row (R5a): the collection shape, so the shelf renders the same DeckTile as home. */
 export type HubDeckRow = DeckCollectionRow;

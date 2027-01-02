@@ -89,8 +89,8 @@ beforeEach(() => {
 });
 
 describe("/l/[slug]: the build action (LATER row 508)", () => {
-  it("a legal leader keeps the pinned build anchor, and the page stays ISR for an hour", async () => {
-    expect(revalidate).toBe(3600);
+  it("a legal leader keeps the pinned build anchor, and the page uses daily ISR", async () => {
+    expect(revalidate).toBe(86400);
     const html = await renderHub();
     expect(html).toMatch(/<main id="main"[^>]*data-game="optcg"/);
     expect(html).toMatch(BUILD);

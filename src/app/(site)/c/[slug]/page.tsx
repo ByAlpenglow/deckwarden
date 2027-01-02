@@ -7,7 +7,8 @@
  * prices, and an editorial role template clearly labeled as a template.
  * No community shelves until community decks exist (P2.5+ decides that).
  *
- * Caching intent: ISR, revalidate hourly, same reasoning as card pages —
+ * Caching intent: ISR, revalidate daily. Changes to public deck visibility
+ * invalidate the corresponding hub immediately (lib/hub/paths). Other
  * card data changes once nightly at ingest and the page has no per-viewer
  * state (the budget toggle filters client-side for exactly this reason).
  * Rendered on first request, then cached: generateStaticParams returns []
@@ -55,6 +56,7 @@ import { HubHeroFlip } from "@/components/hub/hub-hero-flip";
 import { MetaLensTable } from "@/components/hub/meta-lens-table";
 import { StaplesTable } from "@/components/hub/staples-table";
 import { HERO_CARD_SHADOW, SurfaceHeader } from "@/components/surface-header";
+import { retryRead } from "@/db/retry-read";
 import { FORMAT_ID, GAME_ID } from "@/db/seed-data";
 import { resolveCardArt } from "@/lib/cards/art";
 import { embeddablePrintingImageUrl } from "@/lib/cards/images";
@@ -82,7 +84,7 @@ import { breadcrumbJsonLd, JsonLd } from "@/lib/seo/jsonld";
 import { TopFinishes } from "@/components/tournaments/top-finishes";
 import { loadTopFinishes, TOP_FINISHES_SHOWN } from "@/lib/tournaments/queries";
 
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 // ISR needs this (LATER row 71, fired in R1b): `revalidate` alone renders on
 // every request — Next treats a dynamic route as ISR only when
@@ -129,17 +131,17 @@ export default async function CommanderHubPage({ params }: PageProps<"/c/[slug]"
   ] = await Promise.all([
     // The banner's art (R5b): the default printing's crop through R2's
     // resolver, resolved alongside the reads — null without an artist.
-    loadDefaultPrinting(leader.id).then(
+    retryRead(() => loadDefaultPrinting(leader.id)).then(
       async (p) => [p, p ? await resolveCardArt(adapter, p.id) : null] as const,
     ),
-    loadLeaderStatus(FORMAT_ID.commander, leader.id),
-    loadStaples(leader),
+    retryRead(() => loadLeaderStatus(FORMAT_ID.commander, leader.id)),
+    retryRead(() => loadStaples(leader)),
     // Only combos a deck with THIS commander could actually run (CI fit).
-    loadCombosForCard(leader.id, { fitCiMask: leader.ciMask }),
-    loadHubDecks(leader.id),
-    loadHubPrecons(leader.id),
-    loadTopFinishes(GAME_ID.mtg, leader.id),
-    loadCommanderMetaLens(leader.id),
+    retryRead(() => loadCombosForCard(leader.id, { fitCiMask: leader.ciMask })),
+    retryRead(() => loadHubDecks(leader.id)),
+    retryRead(() => loadHubPrecons(leader.id)),
+    retryRead(() => loadTopFinishes(GAME_ID.mtg, leader.id)),
+    retryRead(() => loadCommanderMetaLens(leader.id)),
   ]);
 
   const tournamentsMeta = adapter.capabilities.tournaments;

@@ -47,6 +47,7 @@ describe("createDb", () => {
     vi.stubEnv("DB_POOL_MAX", "");
     createDb("postgres://u:p@localhost:5432/db");
     expect(postgresCalls.at(-1)?.options.max).toBe(1);
+    expect(postgresCalls.at(-1)?.options).toMatchObject({ idle_timeout: 20, prepare: false });
   });
 
   it("sizes the pool from DB_POOL_MAX", () => {

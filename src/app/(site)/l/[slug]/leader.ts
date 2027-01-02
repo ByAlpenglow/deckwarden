@@ -5,7 +5,10 @@
  */
 import { cache } from "react";
 
+import { retryRead } from "@/db/retry-read";
 import { GAME_ID } from "@/db/seed-data";
 import { loadLeaderBySlug } from "@/lib/hub/queries";
 
-export const getLeader = cache((slug: string) => loadLeaderBySlug(GAME_ID.optcg, slug));
+export const getLeader = cache((slug: string) =>
+  retryRead(() => loadLeaderBySlug(GAME_ID.optcg, slug)),
+);

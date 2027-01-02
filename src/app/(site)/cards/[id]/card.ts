@@ -8,10 +8,16 @@ import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { cache } from "react";
 
 import { getDb, schema } from "@/db";
+import { retryRead } from "@/db/retry-read";
+import { cacheCatalogRows } from "@/lib/cards/catalog-cache";
 
 const { cardIdentities, cardPrintings, sets, formats, legalities } = schema;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const formatsForGame = cacheCatalogRows(async (gameId) =>
+  getDb().select().from(formats).where(eq(formats.gameId, gameId)).orderBy(asc(formats.id)),
+);
 
 async function loadCard(id: string) {
   if (!UUID_RE.test(id)) return null;
@@ -39,7 +45,7 @@ async function loadCard(id: string) {
       // rows here must match what /api/cards/[id]/printings serves.
       .where(and(eq(cardPrintings.cardIdentityId, id), eq(cardPrintings.isRemoved, false)))
       .orderBy(desc(cardPrintings.releasedAt)),
-    db.select().from(formats).where(eq(formats.gameId, identity.gameId)).orderBy(asc(formats.id)),
+    formatsForGame(identity.gameId),
     db
       .select({ formatId: legalities.formatId, status: legalities.status })
       .from(legalities)
@@ -58,4 +64,4 @@ async function loadCard(id: string) {
 }
 
 // One DB lookup shared by the layout (the 404 gate, R6), generateMetadata and the page render (P2.6).
-export const getCard = cache(loadCard);
+export const getCard = cache((id: string) => retryRead(() => loadCard(id)));

@@ -2,11 +2,11 @@
  * Card page: image, printings, prices, legality (P0.6).
  *
  * Caching intent: dynamic, kept by Vercel's CDN — next.config.ts sends
- * `CDN-Cache-Control: public, max-age=3600, stale-while-revalidate=86400`
+ * `CDN-Cache-Control: public, max-age=43200, stale-while-revalidate=43200`
  * on /cards/:id, which Vercel's CDN obeys over the `private, no-store`
  * Next sends with a dynamic page (the targeted header always wins), so a
- * page is fresh for an hour and served stale for up to a day while the
- * next request re-renders it: the hourly freshness the ISR route had.
+ * page is fresh for 12 hours and may be served stale for 12 more while
+ * the next request re-renders it.
  * Card data changes once nightly at ingest. Not ISR since 2026-10-18 (the
  * ISR write budget): every ISR render stored two writes, ~5 of Hobby's
  * 200K monthly write units; every deployment starts its own empty ISR
@@ -45,6 +45,7 @@ import { ComboList } from "@/components/combos/combo-list";
 import { HubBuildCta } from "@/components/hub/hub-build-cta";
 import { OptcgPostureLine } from "@/components/optcg-posture-line";
 import { SURFACE_BAND, SurfaceHeader } from "@/components/surface-header";
+import { retryRead } from "@/db/retry-read";
 import { GAME_ID, GAMES } from "@/db/seed-data";
 import { withPartner } from "@/lib/buy/links";
 import { INLINE_PRINTINGS_MAX, toGalleryPrinting } from "@/lib/cards/printings";
@@ -103,7 +104,7 @@ export default async function CardPage({ params }: PageProps<"/cards/[id]">) {
   const { identity, printings, formatRows, legalityRows } = data;
   // Separate from loadCard so generateMetadata never pays for it. Section is
   // hidden outright at zero (cold-start rule) — most cards combo with nothing.
-  const combosData = await loadCombosForCard(identity.id);
+  const combosData = await retryRead(() => loadCombosForCard(identity.id));
 
   const gameCode = GAMES.find((g) => g.id === identity.gameId)?.code ?? "mtg";
   const adapter = getAdapter(gameCode);

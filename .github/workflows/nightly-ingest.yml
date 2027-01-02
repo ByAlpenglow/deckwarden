@@ -16,6 +16,12 @@ concurrency:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    # The mirror, backup and retention jobs all use Cloudflare R2.
+    env:
+      AWS_REGION: auto
+      AWS_DEFAULT_REGION: auto
+      AWS_RETRY_MODE: standard
+      AWS_MAX_ATTEMPTS: "5"
     # Every step carries its own cap, and this is their sum (290) plus room for
     # the runner's own setup, so a slow step can only fail itself: a job-timeout
     # cancellation skips every !cancelled() step behind it. Both halves are on
@@ -170,7 +176,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
-      - name: Back up user tables to R2 (no-op until R2 secrets are configured)
+      - name: Back up user tables to R2 and verify uploads
         timeout-minutes: 15
         if: ${{ !cancelled() }}
         run: bash scripts/backup-user-tables.sh
